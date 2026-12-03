@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TARGET_HARNESSES } from '../core/compiler/capabilities.mjs';
 import { syncWorkspace } from '../core/compiler/index.mjs';
@@ -52,7 +52,11 @@ test('payload includes the public template and excludes private/runtime data', a
     'sources/README.md',
     'sources/.gitkeep',
     'overrides/README.md',
-    'referencias/indice-referencias.md',
+    'references/reference-index.md',
+    'projects/README.md',
+    'projects/_template/AGENTS.md',
+    'projects/_template/docs/initiation/initiation-plan.md',
+    'install.mjs',
     'tests/portability.test.mjs',
     'scripts/check-public-tree.mjs',
     'docs/guides/installer.md'
@@ -71,6 +75,7 @@ test('payload includes the public template and excludes private/runtime data', a
     'node_modules/example/index.js',
     'tmp/install.log',
     'docs/resource-installer-plan.md',
+    'projects/sample-app/AGENTS.md',
     'report.html'
   ]) {
     assert.equal(paths.has(excluded), false, `Unexpected payload file: ${excluded}`);
@@ -78,6 +83,13 @@ test('payload includes the public template and excludes private/runtime data', a
 
   assert.equal(files.every((file) => !file.relPath.startsWith('sources/') || file.relPath === 'sources/README.md' || file.relPath === 'sources/.gitkeep'), true);
   assert.equal(files.every((file) => !file.relPath.startsWith('my-knowledge/') || ['my-knowledge/README.md', 'my-knowledge/catalog.example.json', 'my-knowledge/files/.gitkeep'].includes(file.relPath)), true);
+});
+
+test('root install.mjs forwards flags to the installer CLI', () => {
+  const out = execFileSync(process.execPath, [path.join(ROOT, 'install.mjs'), '--version'], {
+    encoding: 'utf8'
+  });
+  assert.match(out.trim(), /^\d+\.\d+\.\d+$/);
 });
 
 test('harness subset writes workspace.local.json and keeps the full tracked baseline', async () => {

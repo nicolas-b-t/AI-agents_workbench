@@ -40,7 +40,7 @@ node core/cli.mjs wire --unwire --harnesses opencode
 }
 ```
 
-Set `AIW_PROJECT_ROOT` in your shell environment if launching outside the workspace root, and enable individual servers explicitly in your local OpenCode configuration only when needed.
+Set `AIW_PROJECT_ROOT` in your shell environment if you start OpenCode outside the workspace root. Enable individual servers in your local OpenCode configuration only when you need them.
 
 ## Known Schema Gap and Workaround
 

@@ -22,3 +22,8 @@ adapters/chatgpt/skills
 *.pem
 *.key
 tmp/
+
+# Scaffolded projects stay local. Only the template is tracked.
+/projects/*
+!/projects/README.md
+!/projects/_template/

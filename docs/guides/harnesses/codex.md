@@ -37,12 +37,12 @@ args = ["./mcp/repertory/server.mjs", "--project-root", "."]
 enabled = false
 ```
 
-The same structure is emitted for `sec-scanner` and `workspace-ops`. To enable an MCP server for Codex without modifying tracked files in `adapters/codex/`, configure the server in your user-level `~/.codex/config.toml` pointing to the workspace's `mcp/<server>/server.mjs` and `--project-root`, or keep personal MCPs in `workspace.local.json` (`.agents/local-mcp/`).
+The emitter writes the same structure for `sec-scanner` and `workspace-ops`. To enable an MCP server for Codex, do not edit the tracked files in `adapters/codex/`. Set the server in your user-level `~/.codex/config.toml`, and point it to the workspace `mcp/<server>/server.mjs` and `--project-root`. Alternatively, keep personal MCPs in `workspace.local.json` (`.agents/local-mcp/`).
 
-## Capability Mappings & Sandbox Notes
+## Capability Mappings and Sandbox Notes
 
 - **Reasoning effort:** `fast` -> `low`, `balanced` -> `medium`, `reasoning` -> `high`, `inherit` -> `medium`
-- **Sandboxed Codex sessions:** In restricted sandboxes, Codex reads root `AGENTS.md` and guides setup, but the sandbox may block reading files or running `node --version` until you run setup commands in your terminal or grant permission.
+- **Sandboxed Codex sessions:** In a restricted sandbox, Codex reads the root `AGENTS.md` and guides the setup. The sandbox can block file reads and the `node --version` command. Run the setup commands in your terminal, or grant the permission.
 
 ## Verification & Status
 
@@ -51,5 +51,5 @@ The same structure is emitted for `sec-scanner` and `workspace-ops`. To enable a
 
 ## Per-Machine Selection
 
-- To enable or restrict `codex` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or limit `codex` on one machine, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`. Then run `node core/cli.mjs sync`. Tracked `workspace.json` does not change. See [`../modular-architecture-and-config.md`](../modular-architecture-and-config.md).
 - [Central Documentation Index](../../README.md)

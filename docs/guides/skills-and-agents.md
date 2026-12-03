@@ -46,4 +46,4 @@ After an approved change to a tracked skill, use `node core/cli.mjs sync` when t
 ## Module Control
 
 - **Modules:** Controlled by `modules.skills` and `modules.agents` in `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Both support `enabled` (`true`/`false`), `include`, and `exclude` slug arrays (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
-- **Documentation:** [Central Documentation Index](../README.md) · [Modular Architecture & Config](modular-architecture-and-config.md) · [Architecture Overview](../arquitetura.md)
+- **Documentation:** [Central Documentation Index](../README.md) · [Modular Architecture & Config](modular-architecture-and-config.md) · [Architecture Overview](../architecture.md)

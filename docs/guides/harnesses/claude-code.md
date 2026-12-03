@@ -38,8 +38,8 @@ node core/cli.mjs wire --unwire --harnesses claude-code
 ```
 
 ### Known Packaging Gap and Workaround
-Note: `adapters/claude-code/.mcp.json` currently uses `./mcp/<server>/server.mjs` and `${CLAUDE_PLUGIN_ROOT}/../..`, which assumes Claude Code starts with the workspace root as working directory and expects the plugin to live two levels beneath the workspace root.
-- **Workaround:** Run Claude Code from the `ai-agents_workbench` workspace root, or point a local/personal Claude MCP entry directly to the workspace's `mcp/<server>/server.mjs` and `--project-root` in your user config rather than loading `adapters/claude-code/` as an isolated standalone plugin directory.
+Note: `adapters/claude-code/.mcp.json` uses `./mcp/<server>/server.mjs` and `${CLAUDE_PLUGIN_ROOT}/../..`. This configuration assumes two conditions. Claude Code starts with the workspace root as the working directory. The plugin sits two levels below the workspace root.
+- **Workaround:** Run Claude Code from the `ai-agents_workbench` workspace root. As an alternative, point the local or personal Claude MCP entry to the workspace `mcp/<server>/server.mjs` and `--project-root` in your user config. Do not load `adapters/claude-code/` as an isolated plugin directory.
 
 ## Capability Mappings
 
@@ -54,5 +54,5 @@ Note: `adapters/claude-code/.mcp.json` currently uses `./mcp/<server>/server.mjs
 
 ## Per-Machine Selection
 
-- To enable or restrict `claude-code` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or limit `claude-code` on one machine, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`. Then run `node core/cli.mjs sync`. Tracked `workspace.json` does not change. See [`../modular-architecture-and-config.md`](../modular-architecture-and-config.md).
 - [Central Documentation Index](../../README.md)

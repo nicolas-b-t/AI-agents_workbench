@@ -9,7 +9,7 @@ export async function scaffoldProject(projectRoot, {
   title,
   profile = 'standard',
   briefPath,
-  targetDir = 'tmp/projects'
+  targetDir = 'projects'
 }) {
   if (!slug || !SLUG_RE.test(slug) || slug.length > 64) {
     throw new Error(`Invalid project slug "${slug}": must be lowercase ASCII kebab-case <= 64 chars`);
@@ -76,7 +76,7 @@ export async function scaffoldProject(projectRoot, {
     }
   });
 
-  await writeTextLF(path.join(projectAbs, 'docs', 'iniciacao', 'plano-iniciacao.md'), `# Initiation Plan — ${title}
+  await writeTextLF(path.join(projectAbs, 'docs', 'initiation', 'initiation-plan.md'), `# Initiation Plan — ${title}
 
 - **Profile:** ${profile}
 - **Non-variable baselines:** PMBOK Initiation Structure, ASD-STE100 Technical Clarity
@@ -84,7 +84,7 @@ export async function scaffoldProject(projectRoot, {
 ${interview}
 `);
 
-  await writeTextLF(path.join(projectAbs, 'referencias', 'indice-referencias.md'), `# Reference Index — ${title}
+  await writeTextLF(path.join(projectAbs, 'references', 'reference-index.md'), `# Reference Index — ${title}
 
 | ID | Standard | Scope |
 |---|---|---|
@@ -102,8 +102,8 @@ ${interview}
       'CLAUDE.md',
       'README.md',
       'workspace.json',
-      'docs/iniciacao/plano-iniciacao.md',
-      'referencias/indice-referencias.md'
+      'docs/initiation/initiation-plan.md',
+      'references/reference-index.md'
     ]
   };
 }

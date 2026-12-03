@@ -1,6 +1,6 @@
 # Modular Architecture & 3-Tier Configuration
 
-`ai-agents_workbench` separates workspace capabilities into **9 independent modules** and resolves settings across a **3-tier configuration hierarchy**. This design lets each operator customize active modules, skills, harnesses, private catalogs, and personal MCP servers globally or per checkout without modifying tracked repository files or causing `DRIFT-001` failures.
+`ai-agents_workbench` has **9 independent modules** and a **3-tier configuration hierarchy**. The operator can change modules, skills, harnesses, private catalogs, and personal MCP servers. The change applies to the global scope or to one checkout. Tracked repository files stay the same, and `DRIFT-001` cannot fail.
 
 ## 1. Modular Application Model (`core/modules/registry.mjs`)
 
@@ -23,7 +23,7 @@ All 9 modules are declared in `core/modules/registry.mjs` and listed under `<mod
 `loadEffectiveConfig` resolves settings from lowest to highest precedence:
 
 1. **Tier 1 — Tracked `workspace.json` (`schemaVersion: "workspace/5"`):** Shared baseline committed to the repository.
-2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.ai-agents_workbench/config.json`, overridden by `AIW_GLOBAL_CONFIG` or `--config <path>`. Validated against [`rules/org-policy/global-config.schema.json`](../../rules/org-policy/global-config.schema.json); template in [`workspace.global.example.json`](../../workspace.global.example.json).
+2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.ai-agents_workbench/config.json`. `AIW_GLOBAL_CONFIG` or `--config <path>` can replace this path. The file uses [`rules/org-policy/global-config.schema.json`](../../rules/org-policy/global-config.schema.json). See the template in [`workspace.global.example.json`](../../workspace.global.example.json).
 3. **Tier 3 — Local Checkout Override (`workspace.local.json`):** Gitignored file (`schemaVersion: "global-config/1"`) at the repository root for checkout-specific overrides.
 
 ### Merge Rules Across Tiers
@@ -31,12 +31,12 @@ All 9 modules are declared in `core/modules/registry.mjs` and listed under `<mod
 - **`modules.<id>`:** Applied in order `default -> workspace -> global -> local`.
 - **`harnesses.enabled` and `modules.harnesses.enabled`:** Higher tiers replace the active harness list (`local > global > workspace`). Runtime `sync` intersects the resolved list with harnesses declared in `workspace.json`.
 - **`modules.mcp.servers`:** Per-server boolean flags merge by server name across tiers.
-- **Personal `mcp.servers` array:** Merged by `name` across `global -> local` (`local` wins on matching `name`), then filtered by `modules.mcp.servers[name] !== false`.
+- **Personal `mcp.servers` array:** Merged by `name` across `global -> local`. `local` wins when the `name` matches. `modules.mcp.servers[name] !== false` then filters the result.
 - **`kb.extraCatalogs`:** Deduplicated union across `workspace -> global -> local` (unless `modules.kb.enabled === false`).
 
 ### Drift Isolation (`DRIFT-001`)
 
-Tracked artifacts in `adapters/` and `maps/` always compile strictly from Tier 1 (`workspace.json`) with `{ ignoreGlobal: true }`. This guarantees that personal overrides in Tier 2 or Tier 3 never leak into tracked files and never break `node core/cli.mjs sync --check` or `DRIFT-001`.
+Tracked files in `adapters/` and `maps/` always compile only from Tier 1 (`workspace.json`) with `{ ignoreGlobal: true }`. Personal overrides in Tier 2 or Tier 3 cannot enter tracked files. They cannot break `node core/cli.mjs sync --check` or `DRIFT-001`.
 
 When global or local user overrides are present (`hasUserOverrides: true`), `node core/cli.mjs sync` writes gitignored runtime outputs:
 - `.agents/runtime-config.json` (`schemaVersion: "runtime-config/1"`) containing the resolved modules, effective harnesses, extra catalogs, and local MCP server names.
@@ -67,12 +67,12 @@ node core/cli.mjs modules disable scaffolding --local
 
 ### Environment Variables & Per-Invocation Flags
 
-- `--config <path>`: Accepted by `modules`, `config`, `sync`, `wire`, `scan`, `kb`, `audit`, and `scaffold` to target a specific global config file.
-- `AIW_GLOBAL_CONFIG=<path>`: Overrides the default `~/.ai-agents_workbench/config.json` path across commands.
-- `AIW_IGNORE_GLOBAL_CONFIG=1`: Ignores Tier 2 global config for a single run while preserving Tier 1 (`workspace.json`) and Tier 3 (`workspace.local.json`).
+- `--config <path>`: Use this flag with `modules`, `config`, `sync`, `wire`, `scan`, `kb`, `audit`, and `scaffold`. It selects a specific global config file.
+- `AIW_GLOBAL_CONFIG=<path>`: Replaces the default `~/.ai-agents_workbench/config.json` path for all commands.
+- `AIW_IGNORE_GLOBAL_CONFIG=1`: Ignores the Tier 2 global config for one run. Tier 1 (`workspace.json`) and Tier 3 (`workspace.local.json`) stay active.
 - `--json`: Supported on `modules list|enable|disable` and `config show|init|path` for machine-readable output.
 
-> **Important:** After changing `modules` or `harnesses` in global or local config, run `node core/cli.mjs sync` to update `.agents/skills/`, `.agents/runtime-config.json`, and `.agents/local-mcp/`.
+> **Important:** After you change `modules` or `harnesses` in the global or local config, run `node core/cli.mjs sync`. The command updates `.agents/skills/`, `.agents/runtime-config.json`, and `.agents/local-mcp/`.
 
 ## 4. Practical Recipes
 

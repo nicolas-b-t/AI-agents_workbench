@@ -47,7 +47,7 @@ export async function runOrgPolicyAudit(projectRoot) {
   const root = path.resolve(projectRoot);
   const findings = [];
 
-  const ignoreDirs = new Set(['.git', 'node_modules', 'sources', 'my-knowledge', 'tmp']);
+  const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
   const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: false });
 
   for (const item of walked) {
@@ -92,19 +92,19 @@ export async function runOrgPolicyAudit(projectRoot) {
   }
 
   // ORG-006 & ORG-008
-  if (!(await exists(path.join(root, 'docs', 'iniciacao', 'plano-iniciacao.md')))) {
+  if (!(await exists(path.join(root, 'docs', 'initiation', 'initiation-plan.md')))) {
     findings.push({
       ruleId: 'ORG-006',
       severity: 'warn',
-      file: 'docs/iniciacao/plano-iniciacao.md',
-      message: 'Missing Trilha Completa initiation plan'
+      file: 'docs/initiation/initiation-plan.md',
+      message: 'Missing initiation plan for the complete track'
     });
   }
-  if (!(await exists(path.join(root, 'referencias', 'indice-referencias.md')))) {
+  if (!(await exists(path.join(root, 'references', 'reference-index.md')))) {
     findings.push({
       ruleId: 'ORG-008',
       severity: 'warn',
-      file: 'referencias/indice-referencias.md',
+      file: 'references/reference-index.md',
       message: 'Missing reference metadata index'
     });
   }

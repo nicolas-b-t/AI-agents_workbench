@@ -94,7 +94,7 @@ test('workspace scaffold MCP accepts a Markdown brief', async () => {
     assert.equal(scaffold.inputSchema.properties.briefPath.type, 'string');
     assert.ok(!scaffold.inputSchema.required.includes('briefPath'));
     const { path: projectPath } = JSON.parse(callRes.result.content[0].text);
-    const plan = await fs.readFile(path.join(root, projectPath, 'docs/iniciacao/plano-iniciacao.md'), 'utf8');
+    const plan = await fs.readFile(path.join(root, projectPath, 'docs/initiation/initiation-plan.md'), 'utf8');
     assert.match(plan, /## Confirmed Interview\n\nGoal: index public references\./);
   } finally {
     assert.equal(path.dirname(root), os.tmpdir());

@@ -3,7 +3,7 @@
 ## Generated Adapter Files
 
 Running `node core/cli.mjs sync` compiles the Antigravity adapter under `adapters/antigravity/`:
-- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.1.0"`).
+- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.2.0"`).
 - `rules/AGENTS.md` — Shared Prompt 0 rules compiled from root `AGENTS.md`.
 - `agents/{architecture-planner,project-operator,workspace-auditor}.md` — Compiled agent profiles.
 - `mcp_config.json` — MCP server definitions (`default_enabled: false`).
@@ -38,8 +38,8 @@ Pass `--copy` to `--apply` if you want SHA-256-tracked file copies instead of a 
 }
 ```
 
-- To enable a core server in your local Antigravity configuration, switch `"default_enabled"` only in your user-managed config or client UI rather than editing generated `adapters/antigravity/mcp_config.json` (which `sync --check` monitors for drift).
-- Put personal MCP servers in gitignored `workspace.local.json` (`mcp.servers`); `sync` writes them to gitignored `.agents/local-mcp/` so they never leak into tracked files.
+- To enable a core server in your local Antigravity configuration, change `"default_enabled"` only in your user-managed config or in the client UI. Do not edit the generated `adapters/antigravity/mcp_config.json`; `sync --check` monitors that file for drift.
+- Put personal MCP servers in the gitignored `workspace.local.json` (`mcp.servers`). `sync` writes them to the gitignored `.agents/local-mcp/`, so they cannot enter tracked files.
 
 ## Capability Mappings
 

@@ -41,7 +41,7 @@ Operators who use more than one AI coding client and want one maintainable setup
 | CLI | `aiw` |
 | Global config home | `~/.ai-agents_workbench/` |
 | Managed markers | `.aiw-managed-*` |
-| Version | `6.1.0` |
+| Version | `6.2.0` |
 
 The product version is independent of the manifest schema. `workspace.json` remains `workspace/5` because the schema did not change.
 
@@ -68,13 +68,13 @@ Then remove the generated `.agents/` directory and the old global config at `~/.
 ## Install
 
 ```bash
-node core/cli.mjs install --dest ../my-workbench
+node install.mjs --dest ../my-workbench
 ```
 
 The installer detects tools and harnesses, selects the target clients, copies public files, generates adapters and maps, and verifies the result. See the [installer guide](guides/installer.md).
 
 ## Related
 
-- [Architecture](arquitetura.md)
+- [Architecture](architecture.md)
 - [Installer guide](guides/installer.md)
 - [Documentation index](README.md)

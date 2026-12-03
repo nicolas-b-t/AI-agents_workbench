@@ -9,7 +9,7 @@ const blocked = [
   'docs/guides/html/',
   'docs/migracao-ai-workspace.md',
   'docs/resource-installer-plan.md',
-  'referencias/relatorio-aderencia',
+  'references/adherence-report',
   'report.html'
 ];
 

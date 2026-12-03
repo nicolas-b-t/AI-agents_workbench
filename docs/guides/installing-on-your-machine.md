@@ -1,6 +1,6 @@
 # Installing `ai-agents_workbench` on Your Machine
 
-Installing `ai-agents_workbench` requires zero npm packages, zero accounts, and zero background daemons. A machine installation consists of placing the repository locally, running `sync` to generate client artifacts, optionally wiring skills globally into your home profile (`wire`), and configuring the AI harness you use.
+This installation needs no npm packages, no account, and no background service. A machine installation has four steps. Place the repository locally. Run `sync` to generate the client files. Optionally, wire the skills to your home profile (`wire`). Configure the AI harness that you use.
 
 ## Prerequisites (Windows, macOS, Linux)
 
@@ -10,14 +10,14 @@ Installing `ai-agents_workbench` requires zero npm packages, zero accounts, and 
   git config --local core.autocrlf false
   git config --local core.eol lf
   ```
-- **Windows links vs. copies**: `sync` and `wire` create directory junctions or symlinks by default. If symlinks are unavailable or you prefer physical copies, pass `--copy-links` to `sync` or `--copy` to `wire` (note: `wire` automatically falls back to tracked `copy-fallback` when symlinks fail).
+- **Windows links and copies**: `sync` and `wire` create directory junctions or symlinks by default. If symlinks are not available, or if you want physical copies, pass `--copy-links` to `sync` or `--copy` to `wire`. When a symlink fails, `wire` falls back to the tracked `copy-fallback` mode.
 
 ## Guided Installation (New Workspace)
 
 Start from a template checkout and let the installer create a separate workspace:
 
 ```bash
-node core/cli.mjs install --dest <new-folder>
+node install.mjs --dest <new-folder>
 ```
 
 The installer detects Node, Git, and the six harnesses; copies only public
@@ -28,7 +28,7 @@ off by default. See the [installer guide](installer.md).
 
 ## Step 1: Place the Workspace Locally
 
-To set up this checkout directly, clone or copy the repository to a local folder, then open a terminal in the folder whose `package.json` names `ai-agents_workbench`:
+To set up this checkout directly, clone or copy the repository to a local folder. Then open a terminal in the folder whose `package.json` names `ai-agents_workbench`:
 
 ```bash
 git clone <repo-url> ai-agents_workbench
@@ -43,7 +43,7 @@ Run the single setup command from the repository root:
 node core/cli.mjs sync
 ```
 
-This compiles client configurations into `adapters/`, generates XML maps in `maps/`, and projects the five core skills into `.agents/skills/` and enabled harness skill folders.
+This command compiles the client configurations into `adapters/` and the XML maps into `maps/`. It also projects the five core skills into `.agents/skills/` and into the skill folders of the enabled harnesses.
 
 Verify portability, strict rules, drift, and tests:
 
@@ -57,7 +57,7 @@ npm run check
 Open the `ai-agents_workbench` root folder directly in your AI client. No home-directory modifications are required; your client reads `AGENTS.md` (and `CLAUDE.md` where applicable) and the generated adapter files inside the repository.
 
 ### Option B: Global Skill Wiring (`wire`)
-To expose the workspace's core skills globally across projects on your machine, preview first (`--dry-run` is the default when `--apply` is omitted), then apply for your selected harness(es):
+To expose the workspace skills to all projects on your machine, preview the change first. `--dry-run` is the default when you omit `--apply`. Then apply the change for the harnesses that you select:
 
 ```bash
 node core/cli.mjs wire --harnesses <harness>
@@ -91,7 +91,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
   ```
   This creates `~/.ai-agents_workbench/config.json` (template in [`workspace.global.example.json`](../../workspace.global.example.json), schema `rules/org-policy/global-config.schema.json`). Override its location with `AIW_GLOBAL_CONFIG` or `--config <path>`, or bypass it for a single run with `AIW_IGNORE_GLOBAL_CONFIG=1`.
 - **Initialize local checkout override (Tier 3, gitignored):** Run `node core/cli.mjs config init --local` to create `workspace.local.json` for checkout-only overrides.
-- **Toggle modules or select enabled harnesses:** Use `node core/cli.mjs modules list` and `node core/cli.mjs modules enable|disable <id> [--global | --local]` (note: `core-governance` is required and cannot be disabled), or set `modules.harnesses.enabled` to only the clients installed on your machine. Rerun `node core/cli.mjs sync` to update runtime mounts without affecting `sync --check`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
+- **Toggle modules or select enabled harnesses:** Run `node core/cli.mjs modules list` to see the state. Run `node core/cli.mjs modules enable|disable <id> [--global | --local]` to change it. `core-governance` is required and cannot be disabled. To limit the clients, set `modules.harnesses.enabled` to the clients that you installed. Run `node core/cli.mjs sync` to update the runtime mounts. This change does not affect `sync --check`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
 - **Private knowledge (`BYODB`):** Copy `my-knowledge/catalog.example.json` to `my-knowledge/catalog.json`, or list external catalogs under `kb.extraCatalogs` in `~/.ai-agents_workbench/config.json` or `workspace.local.json`. See [`knowledge-base-and-byodb.md`](knowledge-base-and-byodb.md).
 - **Personal MCP servers:** Add machine-specific servers under `mcp.servers` in global or local config (with `default_enabled: false`) and run `sync`. They compile exclusively into gitignored `.agents/local-mcp/`.
 

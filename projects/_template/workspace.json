@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "workspace/5",
+  "name": "project-slug",
+  "profile": "standard",
+  "baselineStandards": ["STD-PMBOK", "STD-ASD-STE100"],
+  "auditing": {
+    "automaticRoutineAudits": false,
+    "perRepertoryRules": false,
+    "repertoryHashing": false,
+    "repertoryVisualVerification": false
+  }
+}

@@ -9,7 +9,7 @@ Zero npm dependencies. Node.js 22 or later.
 Use this repository as a GitHub template, or clone it. From the checkout:
 
 ```bash
-node core/cli.mjs install --dest ../my-workbench
+node install.mjs --dest ../my-workbench
 ```
 
 The installer resolves the template from its own `core/cli.mjs`, so it also runs
@@ -20,7 +20,7 @@ global `aiw`, or pass `--link-cli`.
 The installer handles setup:
 
 - detects Node, Git, and installed harnesses;
-- asks which harnesses should use the workbench;
+- asks which harnesses use the workbench;
 - copies only public template files;
 - writes `workspace.local.json` when you select a harness subset;
 - generates adapters and maps with `sync`;
@@ -31,7 +31,7 @@ It can install Git with `winget` or `brew`. Global config and global skill wirin
 Non-interactive example:
 
 ```bash
-node core/cli.mjs install --dest ../my-workbench --harnesses opencode,codex --yes
+node install.mjs --dest ../my-workbench --harnesses opencode,codex --yes
 ```
 
 ## Use
@@ -56,7 +56,7 @@ The installer can link the installed workbench as global `aiw`; after that, `aiw
 
 | Command | Purpose |
 |---|---|
-| `node core/cli.mjs install` | Create a new workbench. |
+| `node install.mjs` | Create a new workbench. |
 | `node core/cli.mjs sync` | Regenerate adapters, maps, and skill mounts. |
 | `node core/cli.mjs wire` | Preview or apply global skill wiring. |
 | `node core/cli.mjs modules` | Inspect or toggle modules. |
@@ -72,7 +72,7 @@ Full reference: [CLI and workflows](docs/guides/cli-and-workflows.md).
 - [Documentation index](docs/README.md)
 - [Installer guide](docs/guides/installer.md)
 - [First-time setup](docs/onboarding-operator.md)
-- [Architecture](docs/arquitetura.md)
+- [Architecture](docs/architecture.md)
 - [Harness guides](docs/guides/harnesses/README.md)
 
 ## Private data

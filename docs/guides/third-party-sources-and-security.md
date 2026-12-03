@@ -32,7 +32,7 @@ node core/cli.mjs sync
 | Symlink & Path Containment | Symlinks inside `sources/` escaping the repository root or traversal paths. |
 | Core & Cross-Repo Collisions | Any external skill/agent sharing a slug with a first-party core skill/agent, or colliding across two external repos (fail-closed). |
 
-Additional advisory static checks (`RISK-001` dynamic execution, `RISK-002` DOM HTML injection, `RISK-003` unencrypted non-local HTTP URLs) are also available via `mcp/sec-scanner` (`sec_scan_static_risks`).
+`mcp/sec-scanner` also provides advisory static checks: `RISK-001` (dynamic execution), `RISK-002` (DOM HTML injection), and `RISK-003` (unencrypted non-local HTTP URL). Run them with `sec_scan_static_risks`.
 
 ## 3. Staged Validation on `sync`
 

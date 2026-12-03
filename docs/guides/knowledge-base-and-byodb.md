@@ -1,6 +1,6 @@
 # Knowledge Base Search & Bring Your Own Database (BYODB)
 
-The knowledge subsystem (`core/kb/index.mjs`) lets operators and agents search metadata across multiple catalogs and read bounded byte excerpts without copying private repositories or flooding the context window.
+The knowledge subsystem (`core/kb/index.mjs`) lets operators and agents search the metadata of many catalogs. It also reads byte excerpts with a fixed limit. It does not copy private repositories and does not fill the context window.
 
 ## Three-Layer Catalog Discovery
 
@@ -26,7 +26,7 @@ Entries support bilingual tags (for example, `DEMO-009` includes both `"code-rev
 
 ## Large-File Read Guard (`> 30 KB`) & Pagination
 
-`rules/org-policy/context-budgets.json` sets `largeCatalogReadGuardBytes` to `30,720` bytes (30 KB). Files over 30 KB (such as `DEMO-005` at 253,884 B, `DEMO-008` at 341,930 B, and `DEMO-010` at 413,721 B) should be queried via `kb` or `mcp/repertory` rather than read in full.
+`rules/org-policy/context-budgets.json` sets `largeCatalogReadGuardBytes` to `30,720` bytes (30 KB). Some files are larger than 30 KB: `DEMO-005` (253,884 B), `DEMO-008` (341,930 B), and `DEMO-010` (413,721 B). Query these files with `kb` or `mcp/repertory`. Do not read them in full.
 
 `kb read <id>` enforces bounded reads:
 - Default `--max-bytes` is `4096`; hard cap is `16384` bytes per call.
@@ -81,5 +81,5 @@ Ensure every `id` is unique across all loaded catalogs and every entry `path` re
 
 ## Module Control
 
-- **Module & global config:** Controlled by `modules.kb` (`enabled`, `demoCatalog`, `userCatalog`) and `kb.extraCatalogs` in `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Setting `modules.kb.enabled: false` disables `kb` CLI and `repertory` lookups without altering tracked `workspace.json` (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
+- **Module and global config:** `modules.kb` (`enabled`, `demoCatalog`, `userCatalog`) and `kb.extraCatalogs` control this module. Set them in `~/.ai-agents_workbench/config.json` (Tier 2) or in `workspace.local.json` (Tier 3). `modules.kb.enabled: false` disables the `kb` CLI and the `repertory` lookups. Tracked `workspace.json` does not change. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
 - **Documentation:** [Central Documentation Index](../README.md)

@@ -1,4 +1,4 @@
-# AI-agents_workbench v6.1.0 - Architecture
+# AI-agents_workbench v6.2.0 - Architecture
 
 > Navigation: [Central documentation index](README.md) · [Modular architecture guide](guides/modular-architecture-and-config.md)
 
@@ -10,35 +10,36 @@
 |---|---|
 | [`AGENTS.md`](../AGENTS.md), [`rules/`](../rules/), and [`workspace.json`](../workspace.json) | Shared rules, the `workspace/5` manifest, and the global model [`workspace.global.example.json`](../workspace.global.example.json) (`rules/org-policy/global-config.schema.json`). The compact `AGENTS.md` contains the entry instructions (Prompt 0), including the initiation interview and the PMBOK and ASD-STE100 baselines. |
 | [`skills/`](../skills/) and [`agents/`](../agents/) | Skills describe reusable procedures. Agent profiles describe roles such as auditor, architecture planner, and project operator. |
-| [`core/`](../core/) | CLI (`core/cli.mjs`), module registry (`core/modules/registry.mjs`), 3-tier configuration loader (`core/config/index.mjs`), and compiler in Node.js 22 or later without external dependencies. |
+| [`core/`](../core/) | CLI (`core/cli.mjs`), module registry (`core/modules/registry.mjs`), 3-tier configuration loader (`core/config/index.mjs`), and compiler. It uses Node.js 22 or later and no external dependency. |
 | [`adapters/`](../adapters/) and [`maps/`](../maps/) | Generated configurations for six clients and three on-demand XML maps (`maps/workspace.xml` with `<modules>` listing the 9 modules, `mcp-servers.xml`, and `external-sources.xml`). |
 | [`mcp/`](../mcp/) | Three servers with eight tools. Each server runs in a local process and uses `stdio` to communicate with the client. Permission control depends on the execution environment. |
 | [`demo-kb/`](../demo-kb/README.md) and [`my-knowledge/`](../my-knowledge/README.md) | Public example catalog and optional entry point for private catalogs. Search uses metadata and opens limited excerpts of the indexed files. |
 | [`sources/`](../sources/) and [`overrides/`](../overrides/) | Manual entry of external sources and customized copies with provenance records. `sync` validates external skills before installing them. |
-| [`docs/`](README.md) and [`referencias/`](../referencias/indice-referencias.md) | Usage, setup, BYODB, and initiation documentation plus the metadata-only reference index (`ORG-008`). |
+| [`docs/`](README.md) and [`references/`](../references/reference-index.md) | Usage, setup, BYODB, and initiation documentation plus the metadata-only reference index (`ORG-008`). |
+| [`install.mjs`](../install.mjs) and [`projects/`](../projects/README.md) | Root installer shortcut and the project area. `install.mjs` runs `core/cli.mjs install` with the same flags. `projects/_template/` holds the tracked project template. Each `projects/<slug>/` folder stays local. |
 
 For example, when starting a project, the client can use the initiation skill to record objective, deliverables, and constraints. With operator authorization, the CLI or the repertory MCP queries the catalog and opens the relevant excerpt.
 
 ## Operation, reuse, and context
 
 - **Installation and continuity.** `sync` prepares the checkout for the enabled clients. `wire` is the option for global installation. Another session of the same operator uses the project's scope, status, and decision records to resume work. Preferences and access to private catalogs are local.
-- **Reuse and specialization.** When a task requires a specialized resource, consult the relevant map or catalog and use an approved skill, subagent, or tool. Create a skill or subagent only with explicit operator authorization. To synchronize a third-party resource that needs adaptation, work in an independent copy under `overrides/<repo>/<item>/` and record origin, revision, license, and changes in `UPSTREAM.md`. Original clones in `sources/` are read-only sources during local work. [Overrides guide](../overrides/README.md)
-- **Work standards.** The initiation skill applies PMBOK to the record of objective, deliverables, constraints, and acceptance criteria, according to the project profile. Instructions and specifications in technical English follow the ASD-STE100 clarity guidance. Detailed procedures live in the skills and references consulted when necessary. [Initiation template](iniciacao/plano-iniciacao.md) · [PMI](https://www.pmi.org/standards/pmbok) · [ASD-STE100](https://www.asd-ste100.org/)
-- **On-demand lookup.** Open the [workspace map](../maps/workspace.xml) when you need to locate a capability. With authorization to query the repertory, use metadata search with up to five results and open only the chosen excerpt. Reads default to 4,096 bytes with a 16,384-byte ceiling. For JSON or CSV catalogs above 30 KB, use catalog search. [BYODB guide](bring-your-own-database.md)
+- **Reuse and specialization.** When a task needs a specialized resource, consult the map or catalog. Use an approved skill, subagent, or tool. Create a skill or subagent only with explicit operator approval. To adapt a third-party resource, work in an independent copy under `overrides/<repo>/<item>/`. Record the origin, revision, license, and changes in `UPSTREAM.md`. Treat original clones in `sources/` as read-only. [Overrides guide](../overrides/README.md)
+- **Work standards.** The initiation skill applies PMBOK to the record of objective, deliverables, constraints, and acceptance criteria. The record follows the project profile. Instructions and specifications use technical English and the ASD-STE100 clarity rules. Detailed procedures live in the skills and references that the task needs. [Initiation template](initiation/initiation-plan.md) · [PMI](https://www.pmi.org/standards/pmbok) · [ASD-STE100](https://www.asd-ste100.org/)
+- **On-demand lookup.** Open the [workspace map](../maps/workspace.xml) to locate a capability. With approval to query the repertory, search the metadata for up to five results. Open only the excerpt that you select. Reads default to 4,096 bytes and stop at 16,384 bytes. For JSON or CSV catalogs above 30 KB, use catalog search. [BYODB guide](bring-your-own-database.md)
 
 ## Modular architecture and configuration precedence
 
-The workspace organizes its capabilities into **9 modules** (`core/modules/registry.mjs`): `core-governance` (`required: true`) and 8 optional dependent modules (`skills`, `agents`, `mcp`, `kb`, `repositories`, `harnesses`, `auditing` under `ORG-010`, and `scaffolding`). The `node core/cli.mjs modules list|enable|disable` and `config show|init|path` subcommands manage modules and overrides across 3 tiers (`core/config/index.mjs`):
+The workspace has **9 modules** (`core/modules/registry.mjs`). `core-governance` is required. The other 8 modules are optional: `skills`, `agents`, `mcp`, `kb`, `repositories`, `harnesses`, `auditing` (`ORG-010`), and `scaffolding`. The `node core/cli.mjs modules list|enable|disable` and `config show|init|path` subcommands manage modules and overrides across 3 tiers (`core/config/index.mjs`):
 
-1. **`workspace.json` (tracked):** Project baseline; drives the tracked generation of `adapters/` and `maps/` so `sync --check` and `DRIFT-001` never break because of local preferences.
+1. **`workspace.json` (tracked):** Project baseline. It drives the tracked generation of `adapters/` and `maps/`. Local preferences cannot break `sync --check` or `DRIFT-001`.
 2. **Global user configuration:** `~/.ai-agents_workbench/config.json` (or `AIW_GLOBAL_CONFIG` / `--config <path>`), with the `global-config/1` schema (`rules/org-policy/global-config.schema.json`).
 3. **`workspace.local.json` (gitignored):** Overrides specific to the current checkout.
 
 ## Compilation, isolation, and verification flow
 
-1. **Compilation (`sync`):** `core/compiler/` generates the six adapters in `adapters/` and the three maps in `maps/` from `workspace.json`, then applies the global and local layers to project mounts in `.agents/skills/` (respecting `include`/`exclude` and `harnesses`) without deleting personal skills.
+1. **Compilation (`sync`):** `core/compiler/` generates the six adapters in `adapters/` and the three maps in `maps/` from `workspace.json`. It then applies the global and local layers to the project mounts in `.agents/skills/`. The compiler respects `include`/`exclude` and `harnesses`. It does not delete personal skills.
 2. **Local and private isolation:** When global or local overrides exist, `sync` writes `.agents/runtime-config.json` (gitignored) and `.agents/local-mcp/` (when personal MCPs exist). `workspace.local.json`, `my-knowledge/files/`, and the contents of `sources/` remain outside versioned adapters and maps.
-3. **Full verification (`npm run check`).** Runs `audit --project . --strict` for rules, portability, generated-file drift, and context limits, followed by the native `node --test tests/*.test.mjs` suite. Run it once when full validation is authorized.
+3. **Full verification (`npm run check`).** Runs `audit --project . --strict` for rules, portability, generated-file drift, and context limits. Then it runs the `node --test tests/*.test.mjs` suite. Run it once when full validation is authorized.
 
 ## Optional integrations
 

@@ -4,7 +4,7 @@
 
 ## Three Isolated `stdio` MCP Servers
 
-All first-party MCP definitions live under `mcp/<name>/mcp.json` and share `core/lib/mcp-stdio.mjs` for JSON-RPC `stdio` handling and clean teardown on `stdin` EOF, OS signals, and parent-PID watchdog checks.
+All first-party MCP definitions live under `mcp/<name>/mcp.json`. They share `core/lib/mcp-stdio.mjs` for JSON-RPC `stdio` handling. The shared module also does the cleanup on `stdin` EOF, OS signals, and parent-PID watchdog checks.
 
 | Server | Entrypoint | Tools Exposed | Purpose |
 |---|---|---|---|
@@ -38,7 +38,7 @@ On-demand maps let agents discover workspace capabilities without loading all fi
 - `maps/mcp-servers.xml` — Core MCP servers, transports, and tool names.
 - `maps/external-sources.xml` — Approved third-party sources (`mode="manual-pull-only"`).
 
-> **Per-Client Setup & Known Gaps:** For machine installation steps (`sync`, global `wire`, and uninstall) see [`installing-on-your-machine.md`](installing-on-your-machine.md). For step-by-step configuration of each client, see [`harnesses/README.md`](harnesses/README.md) ([Antigravity](harnesses/antigravity.md), [Claude Code](harnesses/claude-code.md), [Codex](harnesses/codex.md), [OpenCode V2](harnesses/opencode.md), [`dsh`](harnesses/dsh.md), [ChatGPT Desktop](harnesses/chatgpt.md)).
+> **Per-client setup and known gaps:** For the machine installation steps (`sync`, global `wire`, and uninstall), see [`installing-on-your-machine.md`](installing-on-your-machine.md). For the configuration of each client, see [`harnesses/README.md`](harnesses/README.md). Client guides: [Antigravity](harnesses/antigravity.md), [Claude Code](harnesses/claude-code.md), [Codex](harnesses/codex.md), [OpenCode V2](harnesses/opencode.md), [`dsh`](harnesses/dsh.md), and [ChatGPT Desktop](harnesses/chatgpt.md).
 >
 > Compiler generation is verified across all 6 harnesses (`38` files via `sync --check`). Two client-specific caveats remain: OpenCode V2 agent schema formatting and standalone MCP paths in ChatGPT Desktop / Claude Code plugins. Apply the workaround documented in each harness guide.
 

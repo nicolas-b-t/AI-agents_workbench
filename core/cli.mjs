@@ -139,7 +139,7 @@ First local setup (Node.js 22+):
   See docs/onboarding-operator.md for the setup guide.
 
 Create a fresh workspace:
-  node core/cli.mjs install --dest <path>
+  node install.mjs --dest <path>
   See docs/guides/installer.md for flags and safety rules.
 
 Usage:
@@ -408,7 +408,7 @@ async function main() {
       title: String(flags.title || ''),
       profile: typeof flags.profile === 'string' ? flags.profile : 'standard',
       briefPath: flags.brief,
-      targetDir: typeof flags['target-dir'] === 'string' ? flags['target-dir'] : 'tmp/projects'
+      targetDir: typeof flags['target-dir'] === 'string' ? flags['target-dir'] : 'projects'
     });
     console.log(JSON.stringify(res, null, 2));
     return;

@@ -44,7 +44,7 @@ async function existsExactCase(rootDir, relPath) {
 export async function runPortabilityAudit(projectRoot) {
   const root = path.resolve(projectRoot);
   const findings = [];
-  const ignoreDirs = new Set(['.git', 'node_modules', 'sources', 'my-knowledge', 'tmp']);
+  const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
   const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: true });
 
   for (const item of walked) {

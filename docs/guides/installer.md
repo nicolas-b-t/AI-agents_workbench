@@ -1,8 +1,8 @@
 # Installer Guide
 
-`node core/cli.mjs install` creates a fresh `ai-agents_workbench` installation
+`node install.mjs` creates a fresh `ai-agents_workbench` installation
 from a public template checkout. It detects the local tools and harnesses, asks
-which harnesses should use the new workspace, copies only public template files,
+which harnesses use the new workspace, copies only public template files,
 runs `sync`, and verifies the result.
 
 The installer never renames the workspace. The destination keeps the name
@@ -23,14 +23,14 @@ The installer never renames the workspace. The destination keeps the name
 From a clone of the template:
 
 ```bash
-node core/cli.mjs install --dest ../my-workspace
+node install.mjs --dest ../my-workspace
 ```
 
 The installer resolves the template from its own `core/cli.mjs`, so you can run
 it from any directory:
 
 ```bash
-node /path/to/AI-agents_workbench/core/cli.mjs install --dest /path/to/my-workbench
+node /path/to/AI-agents_workbench/install.mjs --dest /path/to/my-workbench
 ```
 
 The chosen destination receives a self-contained copy: public template files,
@@ -50,7 +50,7 @@ The interactive flow:
 A non-interactive installation:
 
 ```bash
-node core/cli.mjs install \
+node install.mjs \
   --dest ../my-workspace \
   --harnesses opencode,codex \
   --copy-links \
@@ -61,14 +61,14 @@ node core/cli.mjs install \
 A dry run without writing:
 
 ```bash
-node core/cli.mjs install --dest ../my-workspace --harnesses codex --dry-run
+node install.mjs --dest ../my-workspace --harnesses codex --dry-run
 ```
 
 A machine-readable plan or report:
 
 ```bash
-node core/cli.mjs install --dest ../my-workspace --dry-run --json
-node core/cli.mjs install --dest ../my-workspace --harnesses codex --yes --json
+node install.mjs --dest ../my-workspace --dry-run --json
+node install.mjs --dest ../my-workspace --harnesses codex --yes --json
 ```
 
 ## Flags
@@ -135,7 +135,7 @@ for module and MCP recipes.
 
 The installer copies only public template files. It includes `.github/`,
 `core/`, `rules/`, `skills/`, `agents/`, `mcp/`, `demo-kb/`, `docs/`,
-`referencias/`, `tests/`, `scripts/`, `overrides/`, and the public README,
+`references/`, `projects/`, `tests/`, `scripts/`, `overrides/`, and the public README,
 manifest, and policy files.
 
 It never copies:

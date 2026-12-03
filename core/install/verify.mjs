@@ -137,8 +137,8 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
 
   add('overrides/README.md exists', await exists(path.join(plan.dest, 'overrides', 'README.md')));
   add(
-    'referencias/indice-referencias.md exists',
-    await exists(path.join(plan.dest, 'referencias', 'indice-referencias.md'))
+    'references/reference-index.md exists',
+    await exists(path.join(plan.dest, 'references', 'reference-index.md'))
   );
 
   if (plan.localConfigWritten) {
@@ -180,7 +180,7 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     }
     add(
       'no private reference report is copied',
-      !(await exists(path.join(plan.dest, 'referencias', 'relatorio-aderencia.md')))
+      !(await exists(path.join(plan.dest, 'references', 'adherence-report.md')))
     );
 
     const walked = await walkFiles(plan.dest, { includeSymlinks: true });

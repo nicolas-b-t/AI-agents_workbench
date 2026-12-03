@@ -5,7 +5,7 @@ Use this file as the initiation record for a substantial project created with th
 ## Project identity
 
 - **Organizational track (`ORG-005` / `ORG-006`):** [light | complete]
-- **Category:** [sites | apps | redes | empresas | empregos | academico | laboratorios]
+- **Category:** [sites | apps | networks | companies | jobs | academic | labs]
 - **Working directory:** `[path/to/project/]`
 - **Objective:** [one paragraph describing the outcome]
 
@@ -23,7 +23,7 @@ Use this file as the initiation record for a substantial project created with th
 - `npm run check` passes with zero failures. The script runs the strict audit (rules, portability, generated-file drift, context budgets) and the `node --test tests/*.test.mjs` suite.
 - `node core/cli.mjs audit --project . --strict` reports zero errors and zero warnings. The internal `ORG-001..016` rules cover directory depth `<= 4`, `AGENTS.md < 1,500 B`, and fewer than 50 first-party always-on rules.
 - No private file copied from a private catalog and no absolute operating-system path in versioned files.
-- Every copied reference is recorded in [`referencias/indice-referencias.md`](../../referencias/indice-referencias.md) with origin, edition or version, and local path.
+- Every copied reference is recorded in [`references/reference-index.md`](../../references/reference-index.md) with origin, edition or version, and local path.
 
 ## Decision record
 

@@ -24,7 +24,7 @@ Use information that the operator already gave you. Ask for the missing items be
 
 ## 3. Non-Variable Baselines (Every Project)
 Always embed in every new project regardless of category:
-- **PMBOK Initiation & Governance (`REF-0358`):** create `docs/iniciacao/plano-iniciacao.md` on substantial work.
+- **PMBOK Initiation & Governance (`REF-0358`):** create `docs/initiation/initiation-plan.md` on substantial work.
 - **ASD-STE100 Clarity (`REF-0368`):** keep `AGENTS.md`, specs, and instructions unambiguous and imperative.
 - **Zero Token-Waste Flags:** `automaticRoutineAudits: false`, `perRepertoryRules: false`, `repertoryHashing: false`, `repertoryVisualVerification: false`.
 

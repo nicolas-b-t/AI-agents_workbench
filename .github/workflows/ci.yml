@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          node core/cli.mjs install --dest ../aiw-install-smoke --harnesses codex --yes > ../aiw-install-smoke.log 2>&1
+          node install.mjs --dest ../aiw-install-smoke --harnesses codex --yes > ../aiw-install-smoke.log 2>&1
           status=$?
           cat ../aiw-install-smoke.log
           if [ "$status" -ne 0 ]; then

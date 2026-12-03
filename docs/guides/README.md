@@ -4,7 +4,7 @@ These guides explain how to install, operate, customize, and verify `ai-agents_w
 
 ## 10-minute quick path
 
-1. Complete [first-time local setup](../onboarding-operator.md) (`node --version` >= 22, then `node core/cli.mjs sync`). To create a new workspace from a template checkout, use [`node core/cli.mjs install`](installer.md) instead.
+1. Complete [first-time local setup](../onboarding-operator.md) (`node --version` >= 22, then `node core/cli.mjs sync`). To create a new workspace from a template checkout, use [`node install.mjs`](installer.md) instead.
 2. Review [`installing-on-your-machine.md`](installing-on-your-machine.md) and configure your client under [`harnesses/README.md`](harnesses/README.md).
 3. Follow the hands-on walkthrough in [`getting-started.md`](getting-started.md) and practice catalog queries in the [demo knowledge base lab](../../demo-kb/README.md).
 
@@ -28,7 +28,7 @@ These guides explain how to install, operate, customize, and verify `ai-agents_w
 
 - [Central documentation index](../README.md)
 - [Product concept](../concept.md)
-- [Architecture overview](../arquitetura.md)
+- [Architecture overview](../architecture.md)
 - [Advanced setup and maintenance](../advanced-setup.md)
-- [Initiation plan template](../iniciacao/plano-iniciacao.md)
+- [Initiation plan template](../initiation/initiation-plan.md)
 - [Demo knowledge base](../../demo-kb/README.md)

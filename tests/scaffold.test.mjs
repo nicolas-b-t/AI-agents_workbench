@@ -24,7 +24,7 @@ test('scaffoldProject creates baseline PMBOK/ASD-STE100 structure and rejects ba
     const agentsMd = await readTextLF(path.join(tmpRoot, 'projects', 'sample-api-service', 'AGENTS.md'));
     assert.match(agentsMd, /PMBOK/);
     assert.match(agentsMd, /ASD-STE100/);
-    const initiation = await readTextLF(path.join(tmpRoot, res.path, 'docs/iniciacao/plano-iniciacao.md'));
+    const initiation = await readTextLF(path.join(tmpRoot, res.path, 'docs/initiation/initiation-plan.md'));
     assert.match(initiation, /Interview Checklist/);
 
     const ws = await readJson(path.join(tmpRoot, 'projects', 'sample-api-service', 'workspace.json'));
@@ -55,12 +55,12 @@ test('scaffold CLI records the brief and rejects paths outside the workspace', a
       () => scaffoldProject(workspace, { slug: 'blocked', title: 'Blocked', briefPath: 'linked/brief.md' }),
       /Symlink escape blocked/
     );
-    await assert.rejects(() => fs.stat(path.join(workspace, 'tmp')), { code: 'ENOENT' });
+    await assert.rejects(() => fs.stat(path.join(workspace, 'projects')), { code: 'ENOENT' });
 
     const result = JSON.parse(execFileSync(process.execPath, [
       cli, 'scaffold', '--project', workspace, '--slug', 'sample', '--title', 'Sample', '--brief', 'brief.md'
     ], { encoding: 'utf8' }));
-    const plan = await readTextLF(path.join(workspace, result.path, 'docs/iniciacao/plano-iniciacao.md'));
+    const plan = await readTextLF(path.join(workspace, result.path, 'docs/initiation/initiation-plan.md'));
     assert.match(plan, /## Confirmed Interview\n\nGoal: build a catalog\./);
     assert.doesNotMatch(plan, /Interview Checklist/);
   } finally {

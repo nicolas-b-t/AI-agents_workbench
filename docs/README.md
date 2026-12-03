@@ -1,6 +1,6 @@
 # Documentation Index - AI-agents_workbench
 
-Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.1.0`).
+Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.2.0`).
 
 ## Educational and usage guides (`docs/guides/`)
 
@@ -37,13 +37,14 @@ Index: [`guides/harnesses/README.md`](guides/harnesses/README.md) (`antigravity`
 | Document | Scope |
 |---|---|
 | [`concept.md`](concept.md) | Product concept, audience, principles, name, and non-goals. |
-| [`arquitetura.md`](arquitetura.md) | Architecture overview: components, 9 modules, 3-tier precedence, compilation, and verification gates. |
+| [`architecture.md`](architecture.md) | Architecture overview: components, 9 modules, 3-tier precedence, compilation, and verification gates. |
 | [`onboarding-operator.md`](onboarding-operator.md) | First-time local setup checklist (`node >= 22`, `sync`, Prompt 0, optional global config). |
 | [`advanced-setup.md`](advanced-setup.md) | Workspace updates, 3-tier global config and module toggles, personal MCPs, global `wire`, and verification. |
 | [`bring-your-own-database.md`](bring-your-own-database.md) | BYODB catalog structure, `my-knowledge/`, `kb.extraCatalogs`, and `modules.kb` controls. |
 | [`third-party-compatibility.md`](third-party-compatibility.md) | Manual-only `sources/`, `scan` checks, staged `sync`, `overrides/`, and `modules.repositories` filtering. |
-| [`iniciacao/plano-iniciacao.md`](iniciacao/plano-iniciacao.md) | Initiation plan template (`ORG-006`) for substantial projects. |
-| [`../referencias/indice-referencias.md`](../referencias/indice-referencias.md) | Metadata-only reference index template (`ORG-008`). |
+| [`initiation/initiation-plan.md`](initiation/initiation-plan.md) | Initiation plan template (`ORG-006`) for substantial projects. |
+| [`../references/reference-index.md`](../references/reference-index.md) | Metadata-only reference index template (`ORG-008`). |
+| [`../projects/README.md`](../projects/README.md) | Project area: scaffold output, tracked template in `projects/_template/`, and local-project rules. |
 
 ## Demonstration corpus
 

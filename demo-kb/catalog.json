@@ -31,7 +31,7 @@
       "title": "MADR Architectural Decision Record Template 4.0.0",
       "category": "architecture-governance",
       "license": "MIT / CC0-1.0",
-      "tags": ["adr", "madr", "architecture", "decisions", "template", "decisao arquitetural"],
+      "tags": ["adr", "madr", "architecture", "decisions", "template", "architectural decision"],
       "bytes": 3316,
       "summary": "Markdown Architectural Decision Records template capturing context, considered options, decision outcome, and consequences.",
       "path": "./files/madr-adr-template-4.0.0.md",

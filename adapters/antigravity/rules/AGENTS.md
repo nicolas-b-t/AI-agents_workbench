@@ -10,7 +10,7 @@ Write instructions and specs in concise technical English (ASD-STE100).
 ## New-project initiation
 - For each new project, interview the operator and confirm the brief before creation. On resume, read the recorded plan.
 - Ask before querying `mcp/repertory` or `kb search` for domain references.
-- Apply PMBOK initiation (`plano-iniciacao.md`) and ASD-STE100.
+- Apply PMBOK initiation (`initiation-plan.md`) and ASD-STE100.
 
 ## Context and sources
 - Reuse approved resources. Get explicit operator approval before you create a skill or subagent.

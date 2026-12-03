@@ -18,11 +18,13 @@ export const PUBLIC_TOP_LEVEL = new Set([
   'core',
   'demo-kb',
   'docs',
+  'install.mjs',
   'mcp',
   'my-knowledge',
   'overrides',
   'package.json',
-  'referencias',
+  'projects',
+  'references',
   'rules',
   'scripts',
   'skills',
@@ -100,10 +102,20 @@ export function classifyPublicPath(relPath) {
       : { include: false, reason: 'my-knowledge/ contains operator-private catalogs and files' };
   }
 
-  if (top === 'referencias') {
-    return posixPath === 'referencias/indice-referencias.md'
+  if (top === 'projects') {
+    const allowed =
+      posixPath === 'projects/README.md'
+      || posixPath === 'projects/_template'
+      || posixPath.startsWith('projects/_template/');
+    return allowed
       ? { include: true, reason: '' }
-      : { include: false, reason: 'referencias/ keeps only the metadata-only index template' };
+      : { include: false, reason: 'projects/ contains operator projects, not template files' };
+  }
+
+  if (top === 'references') {
+    return posixPath === 'references/reference-index.md'
+      ? { include: true, reason: '' }
+      : { include: false, reason: 'references/ keeps only the metadata-only index template' };
   }
 
   if (top === 'docs') {
@@ -170,7 +182,7 @@ export function isForbiddenDestinationPath(relPath) {
   if (FORBIDDEN_DESTINATION_PATHS.some((entry) => posixPath === entry || posixPath.startsWith(`${entry}/`))) {
     return true;
   }
-  if (posixPath.startsWith('referencias/relatorio-aderencia')) return true;
+  if (posixPath.startsWith('references/adherence-report')) return true;
   if (posixPath === 'my-knowledge/files' || posixPath.startsWith('my-knowledge/files/')) {
     return posixPath !== 'my-knowledge/files/.gitkeep';
   }

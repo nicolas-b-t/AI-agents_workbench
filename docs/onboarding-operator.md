@@ -5,7 +5,7 @@
 To create a separate workspace from a template checkout, run the guided installer:
 
 ```bash
-node core/cli.mjs install --dest <new-folder>
+node install.mjs --dest <new-folder>
 ```
 
 The installer detects local tools and harnesses, copies only public template
@@ -33,7 +33,7 @@ Open this folder in your agent and ask it for first-time local setup. If your cl
 
 > Read the `AGENTS.md` file in the project root. Guide me through first-time local setup of this workspace. Check the Node version and show me the setup command. Wait for my request before running it.
 
-The agent should distinguish workspace setup from creating a separate project. If you ask it to run setup, readiness depends on a successful `sync`.
+The agent distinguishes workspace setup from the creation of a separate project. Readiness depends on a successful `sync` after you ask for the setup.
 
 ## Optional Demo
 
@@ -47,5 +47,5 @@ Use the [public catalog exercise](../demo-kb/README.md) to find a reference by t
 
 ## Next Steps
 
-- Optionally initialize your global user config (`~/.ai-agents_workbench/config.json`) with `node core/cli.mjs config init --global` and inspect active modules with `node core/cli.mjs modules list`.
-- Browse the [Central Documentation Index](README.md) or the [educational guides](guides/README.md) for hands-on tutorials covering project scaffolding, CLI workflows, BYODB catalogs, MCP servers, third-party quarantine, and auditing.
+- Optionally, initialize your global user config (`~/.ai-agents_workbench/config.json`) with `node core/cli.mjs config init --global`. Then run `node core/cli.mjs modules list` to see the active modules.
+- Browse the [Central Documentation Index](README.md) or the [educational guides](guides/README.md). The tutorials cover project scaffolding, CLI workflows, BYODB catalogs, MCP servers, third-party quarantine, and auditing.

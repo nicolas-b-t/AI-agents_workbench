@@ -35,9 +35,9 @@
     },
     {
       "id": "ORG-006",
-      "title": "Initiation plan on Trilha Completa",
+      "title": "Initiation plan on the complete track",
       "severity": "warn",
-      "description": "Substantial projects maintain docs/iniciacao/plano-iniciacao.md."
+      "description": "Substantial projects maintain docs/initiation/initiation-plan.md."
     },
     {
       "id": "ORG-007",
@@ -49,7 +49,7 @@
       "id": "ORG-008",
       "title": "Reference index without private copy",
       "severity": "warn",
-      "description": "Document external or private references via IDs and metadata in referencias/indice-referencias.md."
+      "description": "Document external or private references via IDs and metadata in references/reference-index.md."
     },
     {
       "id": "ORG-009",
