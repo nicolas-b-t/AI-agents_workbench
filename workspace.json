@@ -2,7 +2,7 @@
   "$schema": "./rules/org-policy/workspace.schema.json",
   "schemaVersion": "workspace/5",
   "name": "ai-agents_workbench",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "defaultProfile": "standard",
   "kb": {
     "demoCatalog": "./demo-kb/catalog.json",

@@ -12,6 +12,11 @@ Use this repository as a GitHub template, or clone it. From the checkout:
 node install.mjs --dest ../my-workbench
 ```
 
+For a visual flow, run `node install.mjs --gui`. The command starts a local
+server on `127.0.0.1` and opens the browser. On Windows, macOS, and Linux you
+can also start it with a double-click on `install.cmd`, `install.command`, or
+`install.sh`.
+
 The installer resolves the template from its own `core/cli.mjs`, so it also runs
 from any directory with an absolute path. The destination receives a
 self-contained copy. Accept the prompt to expose the installed workbench as

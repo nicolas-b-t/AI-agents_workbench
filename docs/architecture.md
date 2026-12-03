@@ -1,4 +1,4 @@
-# AI-agents_workbench v6.2.0 - Architecture
+# AI-agents_workbench v6.3.0 - Architecture
 
 > Navigation: [Central documentation index](README.md) · [Modular architecture guide](guides/modular-architecture-and-config.md)
 
@@ -16,7 +16,7 @@
 | [`demo-kb/`](../demo-kb/README.md) and [`my-knowledge/`](../my-knowledge/README.md) | Public example catalog and optional entry point for private catalogs. Search uses metadata and opens limited excerpts of the indexed files. |
 | [`sources/`](../sources/) and [`overrides/`](../overrides/) | Manual entry of external sources and customized copies with provenance records. `sync` validates external skills before installing them. |
 | [`docs/`](README.md) and [`references/`](../references/reference-index.md) | Usage, setup, BYODB, and initiation documentation plus the metadata-only reference index (`ORG-008`). |
-| [`install.mjs`](../install.mjs) and [`projects/`](../projects/README.md) | Root installer shortcut and the project area. `install.mjs` runs `core/cli.mjs install` with the same flags. `projects/_template/` holds the tracked project template. Each `projects/<slug>/` folder stays local. |
+| [`install.mjs`](../install.mjs) and [`projects/`](../projects/README.md) | Root installer shortcut and the project area. `install.mjs` runs `core/cli.mjs install` with the same flags. `core/install/gui/` serves the local visual installer on `127.0.0.1`. `projects/_template/` holds the tracked project template. Each `projects/<slug>/` folder stays local. |
 
 For example, when starting a project, the client can use the initiation skill to record objective, deliverables, and constraints. With operator authorization, the CLI or the repertory MCP queries the catalog and opens the relevant excerpt.
 

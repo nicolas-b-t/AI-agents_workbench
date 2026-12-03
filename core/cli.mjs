@@ -40,7 +40,9 @@ const BOOLEAN_FLAGS = new Set([
   'wire',
   'wire-copy',
   'global-config',
-  'link-cli'
+  'link-cli',
+  'gui',
+  'no-open'
 ]);
 
 function parseFlags(argv) {
@@ -140,6 +142,7 @@ First local setup (Node.js 22+):
 
 Create a fresh workspace:
   node install.mjs --dest <path>
+  node install.mjs --gui
   See docs/guides/installer.md for flags and safety rules.
 
 Usage:
@@ -415,6 +418,25 @@ async function main() {
   }
 
   if (cmd === 'install') {
+    if (flags.gui) {
+      const { startGuiServer } = await import('./install/gui/server.mjs');
+      const parsedPort = Number(flags.port);
+      const server = await startGuiServer({
+        sourceRoot: root,
+        homeDir,
+        port: Number.isInteger(parsedPort) && parsedPort >= 0 ? parsedPort : 0,
+        open: !flags['no-open']
+      });
+      console.log(`Visual installer: ${server.url}`);
+      console.log('The server listens on 127.0.0.1 only. Press Ctrl+C to stop.');
+      const stop = () => {
+        server.close().finally(() => process.exit(0));
+      };
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
+      await server.waitUntilClosed();
+      return;
+    }
     const res = await installWorkspace(root, {
       dest: typeof flags.dest === 'string' ? flags.dest : undefined,
       harnesses: parseList(flags.harnesses),

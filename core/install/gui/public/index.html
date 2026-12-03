@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-agents_workbench installer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>window.AIW_TOKEN = "__AIW_TOKEN__";</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">AW</span>
+      <div>
+        <h1>AI-agents_workbench</h1>
+        <p class="muted" id="subtitle">Visual installer</p>
+      </div>
+    </div>
+    <button type="button" id="quit" class="btn ghost small">Quit</button>
+  </header>
+
+  <main id="main">
+    <ol class="steps" aria-label="Installer steps">
+      <li data-step="1" class="active"><span>1</span> Environment</li>
+      <li data-step="2"><span>2</span> Configure</li>
+      <li data-step="3"><span>3</span> Review</li>
+      <li data-step="4"><span>4</span> Install</li>
+    </ol>
+
+    <section class="panel active" data-panel="1" aria-labelledby="panel-1-title">
+      <h2 id="panel-1-title">Check your environment</h2>
+      <p class="lead">The installer copies the workbench to a folder and generates the client files.</p>
+
+      <div class="cards" id="env-cards" aria-live="polite"></div>
+
+      <fieldset class="fieldset">
+        <legend>Harnesses</legend>
+        <p class="hint">Select the clients that use this workbench. A detected client is available on this machine.</p>
+        <div class="harness-grid" id="harness-grid"></div>
+      </fieldset>
+
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="to-configure" disabled>Continue</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="2" aria-labelledby="panel-2-title" hidden>
+      <h2 id="panel-2-title">Configure the installation</h2>
+
+      <div class="field">
+        <label for="dest">Installation folder</label>
+        <div class="row">
+          <input id="dest" type="text" autocomplete="off" spellcheck="false" placeholder="C:\Users\you\ai-agents_workbench">
+          <button type="button" class="btn" id="browse">Browse…</button>
+        </div>
+        <p class="hint" id="dest-hint"></p>
+      </div>
+
+      <fieldset class="fieldset">
+        <legend>Options</legend>
+        <label class="check"><input type="checkbox" id="opt-copy"> Copy links instead of symlinks</label>
+        <label class="check" id="merge-row" hidden><input type="checkbox" id="opt-merge"> Add files to a folder that is not empty (merge)</label>
+        <label class="check"><input type="checkbox" id="opt-global"> Create the global config if it does not exist</label>
+        <label class="check"><input type="checkbox" id="opt-wire"> Wire the skills into your home profile</label>
+        <label class="check indent"><input type="checkbox" id="opt-wire-copy"> Use copies for the wire step</label>
+        <label class="check"><input type="checkbox" id="opt-link"> Expose the workspace as global <code>aiw</code> (npm link)</label>
+      </fieldset>
+
+      <div class="field">
+        <label for="verify">Verification</label>
+        <select id="verify">
+          <option value="full">Full: sync check, strict audit, tests</option>
+          <option value="basic">Basic: sync check</option>
+          <option value="none">None: install only</option>
+        </select>
+      </div>
+
+      <div class="error" id="configure-error" role="alert" hidden></div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="back-1">Back</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="to-review">Review</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="3" aria-labelledby="panel-3-title" hidden>
+      <h2 id="panel-3-title">Review the plan</h2>
+      <div id="review-body"></div>
+      <div class="error" id="review-error" role="alert" hidden></div>
+      <div class="actions">
+        <button type="button" class="btn" id="back-2">Back</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="install">Install</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="4" aria-labelledby="panel-4-title" hidden>
+      <h2 id="panel-4-title">Install</h2>
+
+      <ol class="phases" id="phases">
+        <li data-phase="copy"><span class="dot"></span> Copy template</li>
+        <li data-phase="local-config"><span class="dot"></span> Local config</li>
+        <li data-phase="sync"><span class="dot"></span> Generate adapters and maps</li>
+        <li data-phase="verify"><span class="dot"></span> Verify</li>
+        <li data-phase="global-config"><span class="dot"></span> Global config</li>
+        <li data-phase="wire"><span class="dot"></span> Wire skills</li>
+        <li data-phase="link"><span class="dot"></span> Global aiw link</li>
+      </ol>
+
+      <div class="log-wrap">
+        <div class="log-head">
+          <span>Log</span>
+          <button type="button" class="btn ghost small" id="toggle-log" aria-expanded="true">Hide</button>
+        </div>
+        <pre id="log" class="log" aria-live="polite" tabindex="0"></pre>
+      </div>
+
+      <div id="result" class="result" hidden></div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="cancel" hidden>Cancel</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="again" hidden>Install again</button>
+        <button type="button" class="btn primary" id="finish" hidden>Finish</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Local session. The server listens on 127.0.0.1 only.</span>
+    <span id="footer-version"></span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

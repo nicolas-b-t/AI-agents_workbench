@@ -3,18 +3,7 @@ import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
 import { buildInstallPlan, defaultDestination } from './plan.mjs';
-import {
-  applyWire,
-  copyPayload,
-  ensureGlobalConfig,
-  linkWorkspaceCli,
-  previewWire,
-  runSync,
-  summarizeWire,
-  writeLocalConfig
-} from './apply.mjs';
-import { createInstallLogger } from './log.mjs';
-import { verifyInstall } from './verify.mjs';
+import { runInstall } from './run.mjs';
 
 const SILENT = Object.freeze({
   line() {},
@@ -242,125 +231,27 @@ export async function installWorkspace(sourceRoot, options = {}) {
     };
   }
 
-  const logger = createInstallLogger({ sourceRoot: source, dest: plan.dest });
-  logger.info(`install start source=${source}`);
-  logger.info(`destination=${plan.dest}`);
-  logger.info(`harnesses=${plan.harnesses.join(',')}`);
-  logger.info(`localConfig=${plan.localConfig ? 'workspace.local.json' : 'baseline'}`);
-  logger.info(`verification=${verifyMode}`);
-
-  let copy;
-  let local;
-  let sync;
-  let verification;
-  let globalResult = null;
-  let wireResult = null;
-  let linkResult = null;
-
-  try {
-    copy = await copyPayload(plan);
-    logger.action(`copied=${copy.copied} skipped=${copy.skipped} total=${plan.payloadTotal}`);
-
-    local = await writeLocalConfig(plan);
-    plan.localConfigWritten = local.written;
-    if (plan.localConfig && !local.written) {
-      report.warnings.push(`Existing workspace.local.json kept: ${local.reason}`);
-    }
-    logger.info(`localConfigWritten=${local.written}${local.reason ? ` (${local.reason})` : ''}`);
-
-    sync = await runSync(plan);
-    logger.action(
-      `sync tracked=${sync.writtenFiles} local=${sync.writtenLocalFiles} mounts=${sync.changedMounts}`
-    );
-
-    verification = verifyMode === 'none'
-      ? { ok: true, mode: 'none', checks: [] }
-      : await verifyInstall(plan, { mode: verifyMode });
-    logger.info(`verification=${verification.ok ? 'ok' : 'failed'}`);
-    for (const check of verification.checks) {
-      logger.info(`check ${check.ok ? 'PASS' : 'FAIL'} ${check.name}${check.detail ? ` (${check.detail})` : ''}`);
-    }
-
-    if (doGlobal) {
-      globalResult = await ensureGlobalConfig(plan);
-      logger.info(
-        `globalConfig=${globalResult.created ? 'created' : 'skipped'} path=${globalResult.path}${globalResult.reason ? ` reason=${globalResult.reason}` : ''}`
-      );
-    }
-
-    if (doWire) {
-      const preview = summarizeWire(await previewWire(plan));
-      logger.info(`wirePreview ok=${preview.ok} actions=${preview.actions.length}`);
-      let shouldApply = Boolean(options.yes);
-      if (interactive) {
+  const confirmWire = interactive
+    ? async (preview) => {
         ui.line();
         ui.info('Global wire preview:');
         for (const action of preview.actions) {
-          ui.info(
-            `  ${action.harness}: ${action.destination}${action.conflict ? ' (conflict)' : ''}`
-          );
+          ui.info(`  ${action.harness}: ${action.destination}${action.conflict ? ' (conflict)' : ''}`);
         }
-        shouldApply = preview.ok && (await ui.confirm({ message: 'Apply global wire now?', defaultValue: true }));
+        return preview.ok && (await ui.confirm({ message: 'Apply global wire now?', defaultValue: true }));
       }
-      if (shouldApply && preview.ok) {
-        wireResult = summarizeWire(await applyWire(plan));
-        logger.info(`wire=${wireResult.ok ? 'applied' : 'failed'} actions=${wireResult.actions.length}`);
-      } else {
-        wireResult = preview;
-        if (preview.ok === false) logger.warn('global wire conflicts prevented installation');
-      }
-    }
+    : undefined;
 
-    if (doLinkCli) {
-      linkResult = await (options.linkCliRunner ?? linkWorkspaceCli)(plan);
-      logger.info(`linkCli=${linkResult.ok ? 'ok' : 'failed'} command=${linkResult.command}`);
-      if (linkResult.output) logger.warn(linkResult.output);
-      if (!linkResult.ok) {
-        report.warnings.push(`Global aiw link failed: ${linkResult.output || linkResult.command}`);
-      }
-    }
-  } catch (err) {
-    logger.error(err instanceof Error ? err.message : String(err));
-    await logger.flush();
-    throw err;
-  }
-
-  const logs = await logger.flush();
-  const ok = Boolean(verification?.ok)
-    && (wireResult ? wireResult.ok : true)
-    && (linkResult ? linkResult.ok : true);
+  const result = await runInstall(plan, {
+    verifyMode,
+    yes: Boolean(options.yes),
+    linkCliRunner: options.linkCliRunner,
+    confirmWire
+  });
 
   return {
     ...report,
-    ok,
-    applied: true,
-    dest: plan.dest,
-    name: plan.name,
-    version: plan.version,
-    harnesses: plan.harnesses,
-    localConfig: {
-      written: Boolean(local.written),
-      path: local.path ?? null,
-      reason: local.reason ?? null
-    },
-    modules: plan.modules.map((module) => ({ id: module.id, enabled: module.enabled })),
-    baselineStandards: plan.baselineStandards,
-    payload: { total: plan.payloadTotal, copied: copy.copied, skipped: copy.skipped },
-    sync: {
-      writtenFiles: sync.writtenFiles,
-      writtenLocalFiles: sync.writtenLocalFiles,
-      changedMounts: sync.changedMounts
-    },
-    verification,
-    globalConfig: globalResult,
-    wire: wireResult,
-    linkCli: linkResult,
-    logs,
-    warnings: [
-      ...plan.warnings,
-      ...(globalResult && globalResult.created === false
-        ? [`Global config was not created: ${globalResult.reason}`]
-        : [])
-    ]
+    ...result,
+    warnings: [...report.warnings, ...result.warnings]
   };
 }

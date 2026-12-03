@@ -5,6 +5,17 @@ from a public template checkout. It detects the local tools and harnesses, asks
 which harnesses use the new workspace, copies only public template files,
 runs `sync`, and verifies the result.
 
+Do you prefer a screen instead of the terminal? Run the visual installer:
+
+```bash
+node install.mjs --gui
+```
+
+The command starts a local server on `127.0.0.1` and opens the browser. It
+offers the same steps and flags as the terminal flow. You can also start it
+with a double-click on `install.cmd` (Windows), `install.command` (macOS), or
+`install.sh` (Linux). See [Visual installer](#visual-installer) for details.
+
 The installer never renames the workspace. The destination keeps the name
 `ai-agents_workbench`. To use a different name, edit `package.json` and
 `workspace.json` after installation.
@@ -71,6 +82,45 @@ node install.mjs --dest ../my-workspace --dry-run --json
 node install.mjs --dest ../my-workspace --harnesses codex --yes --json
 ```
 
+## Visual installer
+
+Use the visual installer when you prefer a screen to terminal prompts. AI
+agents and headless machines keep the terminal flow.
+
+```bash
+node install.mjs --gui
+```
+
+The command starts an HTTP server on `127.0.0.1` with a random port and opens
+the default browser. The flow has four steps:
+
+1. **Environment.** Shows Node.js, Git, the system, and the detected harnesses.
+2. **Configure.** Selects the destination, the harnesses, the optional steps,
+   and the verification level.
+3. **Review.** Shows the plan, the wire targets, and the commands that will run.
+4. **Install.** Shows the phase progress, the live log, and the verification
+   checks.
+
+Flags:
+
+| Flag | Behavior |
+|---|---|
+| `--gui` | Start the visual installer instead of the terminal flow. |
+| `--port <number>` | Listen on a specific port. The default is a random free port. |
+| `--no-open` | Do not open the browser. Use the printed URL. |
+
+The server accepts connections only from `127.0.0.1`, and every request needs
+the session token that appears in the printed URL. The token is stored in an
+`HttpOnly` cookie and in the URL. The server stops after 30 minutes without a
+request, or when you click **Quit**.
+
+If the browser does not open, copy the URL from the terminal. If a port is
+busy, start again with `--port 0` or another free port. The folder dialog uses
+the operating-system dialog. When the dialog is not available, type the path.
+
+The visual installer never runs Git installation. When Git is missing, it shows
+the exact `winget` or `brew` command. Run that command in a terminal first.
+
 ## Flags
 
 | Flag | Behavior |
@@ -89,6 +139,9 @@ node install.mjs --dest ../my-workspace --harnesses codex --yes --json
 | `--dry-run` | Print the plan and write nothing. |
 | `--json` | Print JSON. Without `--yes`, this is a dry run. |
 | `--merge` | Add missing files to a non-empty destination without overwriting existing files. |
+| `--gui` | Start the visual installer. See [Visual installer](#visual-installer). |
+| `--port <number>` | Port for the visual installer. Defaults to a random free port. |
+| `--no-open` | Do not open the browser for the visual installer. |
 | `--help` | Show the CLI help. |
 
 ## Selection model

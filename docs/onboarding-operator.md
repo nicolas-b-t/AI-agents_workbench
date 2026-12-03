@@ -8,6 +8,10 @@ To create a separate workspace from a template checkout, run the guided installe
 node install.mjs --dest <new-folder>
 ```
 
+For a visual flow, run `node install.mjs --gui`. It opens a local page with the
+same steps. Double-click `install.cmd` (Windows), `install.command` (macOS), or
+`install.sh` (Linux) for the same result.
+
 The installer detects local tools and harnesses, copies only public template
 files, writes `workspace.local.json` when you select a harness subset, runs
 `sync`, and verifies the result. See the [installer guide](guides/installer.md)
