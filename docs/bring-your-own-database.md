@@ -12,7 +12,7 @@ Give each entry a unique ID across your catalogs. Set its `path` relative to the
 
 ## Global & Local `modules.kb` Configuration
 
-You can control catalog visibility globally in `~/.agent-workspace-arch/config.json` (Tier 2) or per checkout in `workspace.local.json` (Tier 3) without editing tracked `workspace.json`:
+You can control catalog visibility globally in `~/.ai-agents_workbench/config.json` (Tier 2) or per checkout in `workspace.local.json` (Tier 3) without editing tracked `workspace.json`:
 
 - `modules.kb.enabled`: Set to `false` (or run `node core/cli.mjs modules disable kb`) to disable all `kb` CLI and `repertory` lookups.
 - `modules.kb.demoCatalog`: Set to `false` to hide the bundled `demo-kb` entries.

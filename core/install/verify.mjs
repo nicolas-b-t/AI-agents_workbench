@@ -35,8 +35,8 @@ async function runTests(destination) {
     timeout: 900000,
     env: {
       ...process.env,
-      AWA_INSTALL_FULL_CHECK: '1',
-      AWA_GLOBAL_CONFIG: path.join(destination, 'tmp', 'install-verify-no-global.json')
+      AIW_INSTALL_FULL_CHECK: '1',
+      AIW_GLOBAL_CONFIG: path.join(destination, 'tmp', 'install-verify-no-global.json')
     }
   });
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim();
@@ -80,8 +80,8 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
   if (await exists(packagePath)) {
     try {
       const pkg = await readJson(packagePath);
-      add('package.json keeps the workspace name', pkg.name === 'agent-workspace-arch', String(pkg.name));
-      add('package.json exposes the awa binary', pkg.bin?.awa === './core/cli.mjs');
+      add('package.json keeps the workspace name', pkg.name === 'ai-agents_workbench', String(pkg.name));
+      add('package.json exposes the aiw binary', pkg.bin?.aiw === './core/cli.mjs');
     } catch {
       add('package.json parses', false, 'invalid JSON');
     }

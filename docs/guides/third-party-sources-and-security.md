@@ -1,6 +1,6 @@
 # Third-Party Sources, Quarantine & Security Scanning
 
-`agent-workspace-arch` never runs automated network clones, background registries, or auto-update wrappers. External skills and agents enter through a manual quarantine and fail-closed verification flow.
+`ai-agents_workbench` never runs automated network clones, background registries, or auto-update wrappers. External skills and agents enter through a manual quarantine and fail-closed verification flow.
 
 ## 1. Manual Pull Into `sources/`
 
@@ -39,7 +39,7 @@ Additional advisory static checks (`RISK-001` dynamic execution, `RISK-002` DOM 
 During `sync`, external skills are copied into an isolated staging check and re-verified before installation:
 - If an external update fails `scan` or changes mid-projection, `sync` rejects the update cleanly.
 - Any previously approved external skill copy already installed remains intact until a valid update succeeds.
-- Managed skill projections are tracked per skill in `.awa-managed-skills.json`, keeping local user skills in `.agents/skills/` safe.
+- Managed skill projections are tracked per skill in `.aiw-managed-skills.json`, keeping local user skills in `.agents/skills/` safe.
 
 ## 4. Copy-Before-Modify (`overrides/` + `UPSTREAM.md`)
 
@@ -57,5 +57,5 @@ When an external skill needs compatibility edits (for example, frontmatter adjus
 
 ## Module Control
 
-- **Module:** Controlled by `modules.repositories` (`enabled`, `include`, `exclude` by repo folder name) in `~/.agent-workspace-arch/config.json` (Tier 2) or `workspace.local.json` (Tier 3). When `enabled: false`, `scan` skips external repositories (`skipped: true`) and `sync` projects zero external skills (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
+- **Module:** Controlled by `modules.repositories` (`enabled`, `include`, `exclude` by repo folder name) in `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3). When `enabled: false`, `scan` skips external repositories (`skipped: true`) and `sync` projects zero external skills (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
 - **Documentation:** [Central Documentation Index](../README.md)

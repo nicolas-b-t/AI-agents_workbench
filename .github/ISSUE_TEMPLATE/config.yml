@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security report
-    url: https://github.com/nicolas-b-t/agent-workspace-arch/security/policy
+    url: https://github.com/nicolas-b-t/AI-agents_workbench/security/policy
     about: Report vulnerabilities privately. Do not open a public issue.
   - name: Documentation
-    url: https://github.com/nicolas-b-t/agent-workspace-arch/blob/main/docs/README.md
+    url: https://github.com/nicolas-b-t/AI-agents_workbench/blob/main/docs/README.md
     about: Read the setup, CLI, and harness guides before filing an issue.

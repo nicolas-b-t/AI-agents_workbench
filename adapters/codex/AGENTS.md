@@ -3,7 +3,7 @@
 Write instructions and specs in concise technical English (ASD-STE100).
 
 ## First local setup
-- For first-time setup, find the root by `package.json` name `agent-workspace-arch` and read `docs/onboarding-operator.md`.
+- For first-time setup, find the root by `package.json` name `ai-agents_workbench` and read `docs/onboarding-operator.md`.
 - Check `node --version`. If absent or below 22, explain how to install or select Node 22+ and retry.
 - Recommend `node core/cli.mjs sync` from the root. Run it only on request. Confirm readiness on success. On failure, report the error and next step. Keep integrations optional.
 

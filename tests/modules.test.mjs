@@ -29,7 +29,7 @@ const CLI = path.join(ROOT, 'core', 'cli.mjs');
 
 async function makeTempWorkspace() {
   const base = await fs.realpath(os.tmpdir());
-  const dir = await fs.mkdtemp(path.join(base, 'awa-modules-'));
+  const dir = await fs.mkdtemp(path.join(base, 'aiw-modules-'));
   for (const entry of ['AGENTS.md', 'package.json', 'workspace.json', 'core', 'agents', 'skills', 'mcp', 'demo-kb']) {
     await fs.cp(path.join(ROOT, entry), path.join(dir, entry), { recursive: true });
   }
@@ -96,12 +96,12 @@ test('module registry declares all 9 modules and enforces core-governance immuta
 
 test('3-tier config precedence resolves workspace < global < local cleanly', async () => {
   const dir = await makeTempWorkspace();
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-mod-home-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-mod-home-'));
   const globalCfgPath = path.join(fakeHome, 'global-config.json');
-  const prevEnv = process.env.AWA_GLOBAL_CONFIG;
+  const prevEnv = process.env.AIW_GLOBAL_CONFIG;
 
   try {
-    process.env.AWA_GLOBAL_CONFIG = globalCfgPath;
+    process.env.AIW_GLOBAL_CONFIG = globalCfgPath;
     assert.equal(resolveGlobalConfigPath(), path.resolve(globalCfgPath));
 
     const globalCfg = buildDefaultGlobalConfig();
@@ -162,8 +162,8 @@ test('3-tier config precedence resolves workspace < global < local cleanly', asy
     const mcpOff = await loadEffectiveConfig(dir);
     assert.deepEqual(mcpOff.localMcpServers, []);
   } finally {
-    if (prevEnv === undefined) delete process.env.AWA_GLOBAL_CONFIG;
-    else process.env.AWA_GLOBAL_CONFIG = prevEnv;
+    if (prevEnv === undefined) delete process.env.AIW_GLOBAL_CONFIG;
+    else process.env.AIW_GLOBAL_CONFIG = prevEnv;
     await fs.rm(dir, { recursive: true, force: true });
     await fs.rm(fakeHome, { recursive: true, force: true });
   }
@@ -171,7 +171,7 @@ test('3-tier config precedence resolves workspace < global < local cleanly', asy
 
 test('CLI config and modules subcommands work in isolated temp dirs', async () => {
   const dir = await makeTempWorkspace();
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-cli-mod-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-cli-mod-'));
   const globalConfigPath = path.join(fakeHome, 'nested', 'config.json');
 
   try {
@@ -181,7 +181,7 @@ test('CLI config and modules subcommands work in isolated temp dirs', async () =
       {
         cwd: dir,
         encoding: 'utf8',
-        env: { ...process.env, AWA_GLOBAL_CONFIG: globalConfigPath, ...extraEnv }
+        env: { ...process.env, AIW_GLOBAL_CONFIG: globalConfigPath, ...extraEnv }
       }
     );
 
@@ -230,7 +230,7 @@ test('CLI config and modules subcommands work in isolated temp dirs', async () =
 
 test('runtime enforcement disables kb, repositories, scaffolding, and skills without leaking into tracked files', async () => {
   const dir = await makeTempWorkspace();
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-enforce-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-enforce-'));
   const globalConfigPath = path.join(fakeHome, 'config.json');
 
   try {
@@ -319,7 +319,7 @@ test('runtime enforcement disables kb, repositories, scaffolding, and skills wit
 
     await syncWorkspace(dir, { copyLinks: true, globalConfigPath });
     const clearedSkills = (await fs.readdir(path.join(dir, '.agents', 'skills')))
-      .filter((n) => n !== '.awa-managed-skills.json');
+      .filter((n) => n !== '.aiw-managed-skills.json');
     assert.deepEqual(clearedSkills, []);
 
     // Removing global config cleans up .agents/runtime-config.json on next sync

@@ -21,7 +21,7 @@ Entries marked **Large (`> 30 KB`)** trigger the Large-File Read Guard: query me
 
 ## Lab Exercises
 
-Run these commands from the workspace root (`package.json` name `agent-workspace-arch`).
+Run these commands from the workspace root (`package.json` name `ai-agents_workbench`).
 
 ### Exercise 1: Explore Categories and Entries
 List available categories and all entries in `demo-kb`:

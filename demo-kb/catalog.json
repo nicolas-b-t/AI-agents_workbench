@@ -1,6 +1,6 @@
 {
   "schemaVersion": "kb-catalog/1",
-  "name": "agent-workspace-arch-demo-kb",
+  "name": "ai-agents_workbench-demo-kb",
   "description": "10 public technical references for catalog search and excerpt exercises, with English metadata and Portuguese search terms.",
   "rootDir": "./files",
   "entries": [

@@ -47,13 +47,13 @@ export async function writeLocalConfig(plan) {
 }
 
 export async function runSync(plan) {
-  const previous = process.env.AWA_IGNORE_GLOBAL_CONFIG;
-  process.env.AWA_IGNORE_GLOBAL_CONFIG = '1';
+  const previous = process.env.AIW_IGNORE_GLOBAL_CONFIG;
+  process.env.AIW_IGNORE_GLOBAL_CONFIG = '1';
   try {
     return await syncWorkspace(plan.dest, { copyLinks: plan.copyLinks });
   } finally {
-    if (previous === undefined) delete process.env.AWA_IGNORE_GLOBAL_CONFIG;
-    else process.env.AWA_IGNORE_GLOBAL_CONFIG = previous;
+    if (previous === undefined) delete process.env.AIW_IGNORE_GLOBAL_CONFIG;
+    else process.env.AIW_IGNORE_GLOBAL_CONFIG = previous;
   }
 }
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "agent-workspace-arch workspace.json schema",
+  "title": "ai-agents_workbench workspace.json schema",
   "type": "object",
   "required": ["schemaVersion", "name", "version", "harnesses", "auditing", "mcp"],
   "properties": {

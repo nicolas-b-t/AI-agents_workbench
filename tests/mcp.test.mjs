@@ -83,7 +83,7 @@ test('all 3 isolated MCP stdio servers advertise 8 tools total and exit cleanly 
 });
 
 test('workspace scaffold MCP accepts a Markdown brief', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-mcp-brief-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-mcp-brief-'));
   try {
     await fs.writeFile(path.join(root, 'brief.md'), 'Goal: index public references.\n');
     const { tools, callRes } = await exerciseMcpServer('mcp/workspace-ops/server.mjs', {

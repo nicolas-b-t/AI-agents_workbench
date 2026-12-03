@@ -1,16 +1,16 @@
 {
-  "name": "agent-workspace-arch",
-  "version": "5.0.3",
-  "description": "Portable multi-harness AI workspace architecture with isolated stdio MCPs, BYODB catalog lookup, manual-pull quarantine, and zero-dependency Node ESM CLI.",
+  "name": "ai-agents_workbench",
+  "version": "6.0.0",
+  "description": "Portable multi-harness workbench for AI coding agents with isolated stdio MCPs, BYODB catalog lookup, manual-pull quarantine, and a zero-dependency Node ESM CLI.",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nicolas-b-t/agent-workspace-arch.git"
+    "url": "git+https://github.com/nicolas-b-t/AI-agents_workbench.git"
   },
-  "homepage": "https://github.com/nicolas-b-t/agent-workspace-arch#readme",
+  "homepage": "https://github.com/nicolas-b-t/AI-agents_workbench#readme",
   "bugs": {
-    "url": "https://github.com/nicolas-b-t/agent-workspace-arch/issues"
+    "url": "https://github.com/nicolas-b-t/AI-agents_workbench/issues"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -47,7 +47,7 @@
     "CODE_OF_CONDUCT.md"
   ],
   "bin": {
-    "awa": "./core/cli.mjs"
+    "aiw": "./core/cli.mjs"
   },
   "scripts": {
     "sync": "node ./core/cli.mjs sync",

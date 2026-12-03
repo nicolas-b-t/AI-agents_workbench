@@ -6,7 +6,7 @@ import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { MODULE_DEFINITIONS } from '../modules/registry.mjs';
 import { listPayloadFiles } from './manifest.mjs';
 
-export const WORKSPACE_NAME = 'agent-workspace-arch';
+export const WORKSPACE_NAME = 'ai-agents_workbench';
 export const BASELINE_STANDARDS = Object.freeze(['STD-PMBOK', 'STD-ASD-STE100']);
 
 export function expandHome(value) {
@@ -24,11 +24,11 @@ export function isInside(parent, child) {
 }
 
 export function defaultDestination(sourceRoot) {
-  const preferred = path.join(os.homedir(), 'agent-workspace-arch');
+  const preferred = path.join(os.homedir(), 'ai-agents_workbench');
   const source = path.resolve(sourceRoot);
   const same = source.toLowerCase() === path.resolve(preferred).toLowerCase();
   if (same || isInside(source, preferred) || isInside(preferred, source)) {
-    return path.join(os.homedir(), 'agent-workspace-arch-instance');
+    return path.join(os.homedir(), 'ai-agents_workbench-instance');
   }
   return preferred;
 }

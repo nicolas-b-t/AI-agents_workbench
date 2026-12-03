@@ -61,7 +61,7 @@ export async function scaffoldProject(projectRoot, {
 
   await writeTextLF(path.join(projectAbs, 'AGENTS.md'), agentsMd);
   await writeTextLF(path.join(projectAbs, 'CLAUDE.md'), '@AGENTS.md\n');
-  await writeTextLF(path.join(projectAbs, 'README.md'), `# ${title}\n\nScaffolded with \`agent-workspace-arch\` (\`${profile}\` profile).\n`);
+  await writeTextLF(path.join(projectAbs, 'README.md'), `# ${title}\n\nScaffolded with \`ai-agents_workbench\` (\`${profile}\` profile).\n`);
 
   await writeJsonLF(path.join(projectAbs, 'workspace.json'), {
     schemaVersion: 'workspace/5',

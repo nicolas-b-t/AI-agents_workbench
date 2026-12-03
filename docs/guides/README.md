@@ -1,6 +1,6 @@
 # Educational Guides and Learning Path
 
-These guides explain how to install, operate, customize, and verify `agent-workspace-arch`. See the [central documentation index](../README.md) for all Markdown documentation.
+These guides explain how to install, operate, customize, and verify `ai-agents_workbench`. See the [central documentation index](../README.md) for all Markdown documentation.
 
 ## 10-minute quick path
 
@@ -13,7 +13,7 @@ These guides explain how to install, operate, customize, and verify `agent-works
 | Guide | Topics covered |
 |---|---|
 | [`installer.md`](installer.md) | Guided fresh-workspace installation: detection, harness selection, destination rules, public payload exclusions, `workspace.local.json` overrides, full verification, and global actions. |
-| [`installing-on-your-machine.md`](installing-on-your-machine.md) | Prerequisites, local `sync`, per-workspace vs. global `wire` installs, 3-tier global/local configuration, optional `awa` binary, updating, and uninstalling cleanly. |
+| [`installing-on-your-machine.md`](installing-on-your-machine.md) | Prerequisites, local `sync`, per-workspace vs. global `wire` installs, 3-tier global/local configuration, optional `aiw` binary, updating, and uninstalling cleanly. |
 | [`modular-architecture-and-config.md`](modular-architecture-and-config.md) | The 9 workspace modules (`core-governance` + 8 optional), 3-tier config precedence (`workspace.json` < global < `workspace.local.json`), `modules`/`config` CLI, and recipes. |
 | [`harnesses/README.md`](harnesses/README.md) | Step-by-step client setup guides for [Antigravity](harnesses/antigravity.md), [Claude Code](harnesses/claude-code.md), [Codex](harnesses/codex.md), [OpenCode V2](harnesses/opencode.md), [DeepSeek Harness (`dsh`)](harnesses/dsh.md), and [ChatGPT Desktop](harnesses/chatgpt.md). |
 | [`getting-started.md`](getting-started.md) | End-to-end tutorial: `sync`, `demo-kb` queries, scaffolding a sample project, opt-in audit, and using Prompt 0 in an AI client. |
@@ -27,6 +27,7 @@ These guides explain how to install, operate, customize, and verify `agent-works
 ## Related references
 
 - [Central documentation index](../README.md)
+- [Product concept](../concept.md)
 - [Architecture overview](../arquitetura.md)
 - [Advanced setup and maintenance](../advanced-setup.md)
 - [Initiation plan template](../iniciacao/plano-iniciacao.md)

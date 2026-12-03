@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "agent-workspace-arch global-config/1 schema",
+  "title": "ai-agents_workbench global-config/1 schema",
   "type": "object",
   "required": ["schemaVersion"],
   "properties": {

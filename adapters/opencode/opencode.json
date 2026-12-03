@@ -15,7 +15,7 @@
         ],
         "disabled": true,
         "environment": {
-          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+          "AIW_PROJECT_ROOT": "{env:AIW_PROJECT_ROOT}"
         }
       },
       "sec-scanner": {
@@ -28,7 +28,7 @@
         ],
         "disabled": true,
         "environment": {
-          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+          "AIW_PROJECT_ROOT": "{env:AIW_PROJECT_ROOT}"
         }
       },
       "workspace-ops": {
@@ -41,7 +41,7 @@
         ],
         "disabled": true,
         "environment": {
-          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+          "AIW_PROJECT_ROOT": "{env:AIW_PROJECT_ROOT}"
         }
       }
     }

@@ -1,7 +1,7 @@
 {
-  "name": "agent-workspace-arch",
-  "version": "5.0.3",
-  "description": "Portable agent workspace plugin for Claude Code",
+  "name": "ai-agents_workbench",
+  "version": "6.0.0",
+  "description": "Portable AI-agents_workbench plugin for Claude Code",
   "agents": [
     "./agents/architecture-planner.md",
     "./agents/project-operator.md",

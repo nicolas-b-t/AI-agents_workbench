@@ -10,8 +10,8 @@ Running `node core/cli.mjs sync` compiles the Codex configuration under `adapter
 
 ## Per-Workspace vs. Global Skill Installation
 
-- **Per-workspace:** Open the `agent-workspace-arch` root folder in Codex CLI or Codex App. Codex reads root `AGENTS.md` automatically.
-- **Global per-skill wiring (`v5.0.3+`):** Unlike other harnesses, `wire --harnesses codex` installs **each skill individually** into `~/.agents/skills/<skill>/` so existing personal skills in `~/.agents/skills/` stay untouched:
+- **Per-workspace:** Open the `ai-agents_workbench` root folder in Codex CLI or Codex App. Codex reads root `AGENTS.md` automatically.
+- **Global per-skill wiring:** Unlike other harnesses, `wire --harnesses codex` installs **each skill individually** into `~/.agents/skills/<skill>/` so existing personal skills in `~/.agents/skills/` stay untouched:
 
 ```bash
 node core/cli.mjs wire --harnesses codex
@@ -22,7 +22,7 @@ node core/cli.mjs wire --unwire --harnesses codex
 
 Safety checks for Codex wiring:
 - If `~/.agents` or `~/.agents/skills` is a symlink/junction pointing somewhere else, `wire` reports a conflict and refuses to alter the target.
-- If you previously wired Codex before `5.0.3`, run `wire --unwire --dry-run --harnesses codex` and `wire --unwire --harnesses codex` first; `--unwire` cleans owned legacy `~/.codex/skills-agent-workspace-arch` installations safely.
+- If a bundled `~/.codex/skills-ai-agents_workbench` path exists from an earlier layout, `wire --unwire --harnesses codex` removes it when this workspace owns it.
 
 ## Configuring Approval Policy & MCP Servers
 
@@ -51,5 +51,5 @@ The same structure is emitted for `sec-scanner` and `workspace-ops`. To enable a
 
 ## Per-Machine Selection
 
-- To enable or restrict `codex` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or restrict `codex` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

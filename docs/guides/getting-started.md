@@ -4,7 +4,7 @@ This walkthrough takes you from a clean checkout to a working workspace, runs yo
 
 ## 1. Check Node.js and Synchronize the Workspace
 
-Open a terminal in the folder whose `package.json` names `agent-workspace-arch`. Verify Node.js 22 or later:
+Open a terminal in the folder whose `package.json` names `ai-agents_workbench`. Verify Node.js 22 or later:
 
 ```bash
 node --version
@@ -64,14 +64,14 @@ npm run check
 
 ## 5. Work With an AI Client
 
-Open the `agent-workspace-arch` root folder in a supported client (such as Codex, Claude Code, Antigravity, or OpenCode). The client reads `AGENTS.md` (Prompt 0), which separates two distinct flows:
+Open the `ai-agents_workbench` root folder in a supported client (such as Codex, Claude Code, Antigravity, or OpenCode). The client reads `AGENTS.md` (Prompt 0), which separates two distinct flows:
 
 - **Workspace setup / maintenance:** Ask the agent to help verify Node.js or run `node core/cli.mjs sync` (it waits for your request before executing `sync`).
 - **New project initiation:** Ask to start a new project; the agent interviews you about goals, deliverables, audience, constraints, and profile before writing code, and asks before querying domain catalogs.
 
 ## Module Control
 
-- **Modules & 3-tier config:** `node core/cli.mjs scaffold` is gated by `modules.scaffolding` (`enabled: true` by default), and `kb` queries are gated by `modules.kb`. Customize active modules in `~/.agent-workspace-arch/config.json` or `workspace.local.json` via `node core/cli.mjs modules list|enable|disable`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
+- **Modules & 3-tier config:** `node core/cli.mjs scaffold` is gated by `modules.scaffolding` (`enabled: true` by default), and `kb` queries are gated by `modules.kb`. Customize active modules in `~/.ai-agents_workbench/config.json` or `workspace.local.json` via `node core/cli.mjs modules list|enable|disable`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
 - **Documentation:** [Central Documentation Index](../README.md)
 
 Next: explore [`cli-and-workflows.md`](cli-and-workflows.md) or [`knowledge-base-and-byodb.md`](knowledge-base-and-byodb.md).

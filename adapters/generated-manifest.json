@@ -7,7 +7,7 @@
   "files": [
     {
       "path": "adapters/antigravity/.antigravity-plugin/plugin.json",
-      "bytes": 208
+      "bytes": 210
     },
     {
       "path": "adapters/antigravity/agents/architecture-planner.md",
@@ -27,15 +27,15 @@
     },
     {
       "path": "adapters/antigravity/rules/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/chatgpt/.agents/plugins/marketplace.json",
-      "bytes": 210
+      "bytes": 209
     },
     {
       "path": "adapters/chatgpt/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/chatgpt/mcp.json",
@@ -43,11 +43,11 @@
     },
     {
       "path": "adapters/chatgpt/plugin.json",
-      "bytes": 337
+      "bytes": 336
     },
     {
       "path": "adapters/claude-code/.claude-plugin/plugin.json",
-      "bytes": 258
+      "bytes": 261
     },
     {
       "path": "adapters/claude-code/.mcp.json",
@@ -55,7 +55,7 @@
     },
     {
       "path": "adapters/claude-code/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/claude-code/CLAUDE.md",
@@ -87,19 +87,19 @@
     },
     {
       "path": "adapters/codex/.codex/config.toml",
-      "bytes": 445
+      "bytes": 444
     },
     {
       "path": "adapters/codex/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/dsh/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/dsh/cordis.patch.yml",
-      "bytes": 558
+      "bytes": 557
     },
     {
       "path": "adapters/dsh/skills/external-repo-onboarding/SKILL.md",
@@ -135,7 +135,7 @@
     },
     {
       "path": "adapters/opencode/AGENTS.md",
-      "bytes": 1455
+      "bytes": 1454
     },
     {
       "path": "adapters/opencode/opencode.json",

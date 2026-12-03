@@ -2,8 +2,8 @@
   "schemaVersion": "marketplace/1",
   "plugins": [
     {
-      "name": "agent-workspace-arch",
-      "version": "5.0.3",
+      "name": "ai-agents_workbench",
+      "version": "6.0.0",
       "manifest": "../../plugin.json",
       "requiresLocalExecutor": true
     }

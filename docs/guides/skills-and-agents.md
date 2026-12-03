@@ -1,6 +1,6 @@
 # Skills & Agent Profiles
 
-`agent-workspace-arch` separates reusable procedures (`skills/`) from execution roles (`agents/`). Both are authored once and compiled for target clients by `core/compiler/`.
+`ai-agents_workbench` separates reusable procedures (`skills/`) from execution roles (`agents/`). Both are authored once and compiled for target clients by `core/compiler/`.
 
 ## Five Core Skills (`skills/`)
 
@@ -35,7 +35,7 @@
 
 Choose between a **local-only skill** and a **tracked first-party skill**:
 
-- **Personal / local-only skill:** Place `<my-skill>/SKILL.md` directly inside gitignored `.agents/skills/`. `sync` tracks its own projected skills in `.awa-managed-skills.json` and preserves your local skills untouched.
+- **Personal / local-only skill:** Place `<my-skill>/SKILL.md` directly inside gitignored `.agents/skills/`. `sync` tracks its own projected skills in `.aiw-managed-skills.json` and preserves your local skills untouched.
 - **Tracked first-party skill:** Create `skills/<kebab-slug>/SKILL.md` with YAML frontmatter (`name`, `description`) and imperative instructions. Respect `ORG-014` context budgets (`rules/org-policy/context-budgets.json`):
   - `description` <= `160` characters
   - `SKILL.md` body <= `8,000` characters
@@ -45,5 +45,5 @@ After an approved change to a tracked skill, use `node core/cli.mjs sync` when t
 
 ## Module Control
 
-- **Modules:** Controlled by `modules.skills` and `modules.agents` in `~/.agent-workspace-arch/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Both support `enabled` (`true`/`false`), `include`, and `exclude` slug arrays (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
+- **Modules:** Controlled by `modules.skills` and `modules.agents` in `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Both support `enabled` (`true`/`false`), `include`, and `exclude` slug arrays (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
 - **Documentation:** [Central Documentation Index](../README.md) · [Modular Architecture & Config](modular-architecture-and-config.md) · [Architecture Overview](../arquitetura.md)

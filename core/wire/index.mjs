@@ -14,7 +14,7 @@ import {
 import { loadEffectiveConfig } from '../config/index.mjs';
 import { filterByIncludeExclude } from '../modules/registry.mjs';
 
-export const MANAGED_MARKER_FILE = '.awa-managed-wire.json';
+export const MANAGED_MARKER_FILE = '.aiw-managed-wire.json';
 
 export function resolveUserConfigDirs(homeDir = os.homedir()) {
   return {
@@ -55,7 +55,7 @@ export async function inspectDestinationOwnership(destPath, expectedSource) {
     const markerPath = path.join(destPath, MANAGED_MARKER_FILE);
     try {
       const marker = await readJson(markerPath);
-      const isManaged = marker?.managedBy === 'agent-workspace-arch'
+      const isManaged = marker?.managedBy === 'ai-agents_workbench'
         && typeof marker?.source === 'string'
         && normalizeComparePath(marker.source) === normalizeComparePath(expectedSource);
       return {
@@ -106,7 +106,7 @@ export async function planGlobalWire(projectRoot, {
   for (const harness of selected) {
     const baseDir = targets[harness];
     if (!baseDir) continue;
-    const bundled = path.join(baseDir, 'skills-agent-workspace-arch');
+    const bundled = path.join(baseDir, 'skills-ai-agents_workbench');
     if (harness !== 'codex') {
       await addDestination(harness, sourceSkills, bundled);
       continue;
@@ -208,7 +208,7 @@ export async function applyGlobalWire(projectRoot, {
         applied: false,
         conflict: true,
         mode: 'conflict',
-        reason: item.reason ?? 'Destination already exists and is not managed by agent-workspace-arch'
+        reason: item.reason ?? 'Destination already exists and is not managed by ai-agents_workbench'
       });
       continue;
     }
@@ -225,7 +225,7 @@ export async function applyGlobalWire(projectRoot, {
           markerFilename: MANAGED_MARKER_FILE
         });
         await writeJsonLF(path.join(item.destination, MANAGED_MARKER_FILE), {
-          managedBy: 'agent-workspace-arch',
+          managedBy: 'ai-agents_workbench',
           harness: item.harness,
           source: path.resolve(item.source),
           mode: 'copy',
@@ -286,7 +286,7 @@ export async function applyGlobalWire(projectRoot, {
     if (linkRes.mode === 'copy-fallback') {
       const managedFiles = await collectCopyInventory(item.destination);
       await writeJsonLF(path.join(item.destination, MANAGED_MARKER_FILE), {
-        managedBy: 'agent-workspace-arch',
+        managedBy: 'ai-agents_workbench',
         harness: item.harness,
         source: path.resolve(item.source),
         mode: linkRes.mode,
@@ -336,7 +336,7 @@ export async function unwireGlobalWire(projectRoot, {
         removed: false,
         conflict: true,
         status: 'conflict',
-        reason: item.reason ?? 'Refusing to remove unmanaged destination not owned by agent-workspace-arch'
+        reason: item.reason ?? 'Refusing to remove unmanaged destination not owned by ai-agents_workbench'
       });
       continue;
     }

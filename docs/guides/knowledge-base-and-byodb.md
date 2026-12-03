@@ -81,5 +81,5 @@ Ensure every `id` is unique across all loaded catalogs and every entry `path` re
 
 ## Module Control
 
-- **Module & global config:** Controlled by `modules.kb` (`enabled`, `demoCatalog`, `userCatalog`) and `kb.extraCatalogs` in `~/.agent-workspace-arch/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Setting `modules.kb.enabled: false` disables `kb` CLI and `repertory` lookups without altering tracked `workspace.json` (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
+- **Module & global config:** Controlled by `modules.kb` (`enabled`, `demoCatalog`, `userCatalog`) and `kb.extraCatalogs` in `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3). Setting `modules.kb.enabled: false` disables `kb` CLI and `repertory` lookups without altering tracked `workspace.json` (see [`modular-architecture-and-config.md`](modular-architecture-and-config.md)).
 - **Documentation:** [Central Documentation Index](../README.md)

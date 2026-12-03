@@ -17,7 +17,7 @@ The rest of this page covers an existing checkout.
 
 ## Set Up an Existing Checkout
 
-1. Open the folder whose `package.json` names `agent-workspace-arch`.
+1. Open the folder whose `package.json` names `ai-agents_workbench`.
 2. Run `node --version`. If Node is missing or its major version is below 22, install or select Node.js 22 or later. Reopen the terminal and check the version again.
 3. Run this command from the project root:
 
@@ -47,5 +47,5 @@ Use the [public catalog exercise](../demo-kb/README.md) to find a reference by t
 
 ## Next Steps
 
-- Optionally initialize your global user config (`~/.agent-workspace-arch/config.json`) with `node core/cli.mjs config init --global` and inspect active modules with `node core/cli.mjs modules list`.
+- Optionally initialize your global user config (`~/.ai-agents_workbench/config.json`) with `node core/cli.mjs config init --global` and inspect active modules with `node core/cli.mjs modules list`.
 - Browse the [Central Documentation Index](README.md) or the [educational guides](guides/README.md) for hands-on tutorials covering project scaffolding, CLI workflows, BYODB catalogs, MCP servers, third-party quarantine, and auditing.

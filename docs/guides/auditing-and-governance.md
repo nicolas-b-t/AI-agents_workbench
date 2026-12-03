@@ -48,7 +48,7 @@ node core/cli.mjs audit --portability
 | `DRIFT-001` generated drift | Source rules/skills/agents/MCPs changed without re-syncing. | Run `node core/cli.mjs sync` and re-check with `npm run sync:check`. |
 | `ORG-014` budget exceeded | `AGENTS.md` grew past `1,500` B or rules exceeded `49`. | Move detailed procedures into `docs/` or on-demand `skills/`. |
 
-> **Governance Note:** `agent-workspace-arch` defines its own internal `ORG-001..016` rules in `rules/org-policy/org-rules.json`. If you adopt this workspace inside a larger organization, map these IDs to your own policy before replacing existing governance documents.
+> **Governance Note:** `ai-agents_workbench` defines its own internal `ORG-001..016` rules in `rules/org-policy/org-rules.json`. If you adopt this workspace inside a larger organization, map these IDs to your own policy before replacing existing governance documents.
 
 ## Module Control
 

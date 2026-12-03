@@ -1,6 +1,6 @@
-# Installing `agent-workspace-arch` on Your Machine
+# Installing `ai-agents_workbench` on Your Machine
 
-Installing `agent-workspace-arch` requires zero npm packages, zero accounts, and zero background daemons. A machine installation consists of placing the repository locally, running `sync` to generate client artifacts, optionally wiring skills globally into your home profile (`wire`), and configuring the AI harness you use.
+Installing `ai-agents_workbench` requires zero npm packages, zero accounts, and zero background daemons. A machine installation consists of placing the repository locally, running `sync` to generate client artifacts, optionally wiring skills globally into your home profile (`wire`), and configuring the AI harness you use.
 
 ## Prerequisites (Windows, macOS, Linux)
 
@@ -28,11 +28,11 @@ off by default. See the [installer guide](installer.md).
 
 ## Step 1: Place the Workspace Locally
 
-To set up this checkout directly, clone or copy the repository to a local folder, then open a terminal in the folder whose `package.json` names `agent-workspace-arch`:
+To set up this checkout directly, clone or copy the repository to a local folder, then open a terminal in the folder whose `package.json` names `ai-agents_workbench`:
 
 ```bash
-git clone <repo-url> agent-workspace-arch
-cd agent-workspace-arch
+git clone <repo-url> ai-agents_workbench
+cd ai-agents_workbench
 ```
 
 ## Step 2: Run Initial Setup (`sync`) and Verify
@@ -54,7 +54,7 @@ npm run check
 ## Step 3: Choose Installation Scope
 
 ### Option A: Per-Workspace (Recommended Default)
-Open the `agent-workspace-arch` root folder directly in your AI client. No home-directory modifications are required; your client reads `AGENTS.md` (and `CLAUDE.md` where applicable) and the generated adapter files inside the repository.
+Open the `ai-agents_workbench` root folder directly in your AI client. No home-directory modifications are required; your client reads `AGENTS.md` (and `CLAUDE.md` where applicable) and the generated adapter files inside the repository.
 
 ### Option B: Global Skill Wiring (`wire`)
 To expose the workspace's core skills globally across projects on your machine, preview first (`--dry-run` is the default when `--apply` is omitted), then apply for your selected harness(es):
@@ -68,31 +68,31 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
 
 | Harness | Global `wire` Destination |
 |---|---|
-| `antigravity` | `~/.gemini/antigravity/skills-agent-workspace-arch` |
-| `claude-code` | `~/.claude/skills-agent-workspace-arch` |
-| `codex` | Per-skill `~/.agents/skills/<skill>/` (legacy `~/.codex/skills-agent-workspace-arch` cleaned on `--unwire`) |
-| `opencode` | `~/.config/opencode/skills-agent-workspace-arch` |
-| `dsh` | `~/.dsh/skills-agent-workspace-arch` |
-| `chatgpt` | `~/.agents/skills-agent-workspace-arch` |
+| `antigravity` | `~/.gemini/antigravity/skills-ai-agents_workbench` |
+| `claude-code` | `~/.claude/skills-ai-agents_workbench` |
+| `codex` | Per-skill `~/.agents/skills/<skill>/` (bundled `~/.codex/skills-ai-agents_workbench` cleaned on `--unwire`) |
+| `opencode` | `~/.config/opencode/skills-ai-agents_workbench` |
+| `dsh` | `~/.dsh/skills-ai-agents_workbench` |
+| `chatgpt` | `~/.agents/skills-ai-agents_workbench` |
 
 `wire` refuses to overwrite unmanaged directories or redirected Codex skill roots without touching your files.
 
-### Option C: Optional Global `awa` Command
-[`package.json`](../../package.json) exposes `"bin": { "awa": "./core/cli.mjs" }`. If you want `awa` on your `PATH`, run `npm link` from the repository root (or invoke `node core/cli.mjs` directly without modifying global npm links).
+### Option C: Optional Global `aiw` Command
+[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. If you want `aiw` on your `PATH`, run `npm link` from the repository root (or invoke `node core/cli.mjs` directly without modifying global npm links).
 
 ## Step 4: Optional Global & Machine-Local Configuration
 
-`agent-workspace-arch` resolves configuration across 3 tiers (`workspace.json` < global user config < `workspace.local.json`). User overrides stay isolated from tracked `adapters/` and `maps/`, writing runtime state to gitignored `.agents/runtime-config.json` and `.agents/local-mcp/`.
+`ai-agents_workbench` resolves configuration across 3 tiers (`workspace.json` < global user config < `workspace.local.json`). User overrides stay isolated from tracked `adapters/` and `maps/`, writing runtime state to gitignored `.agents/runtime-config.json` and `.agents/local-mcp/`.
 
 - **Initialize global user config (Tier 2):**
   ```bash
   node core/cli.mjs config init --global
   node core/cli.mjs config show
   ```
-  This creates `~/.agent-workspace-arch/config.json` (template in [`workspace.global.example.json`](../../workspace.global.example.json), schema `rules/org-policy/global-config.schema.json`). Override its location with `AWA_GLOBAL_CONFIG` or `--config <path>`, or bypass it for a single run with `AWA_IGNORE_GLOBAL_CONFIG=1`.
+  This creates `~/.ai-agents_workbench/config.json` (template in [`workspace.global.example.json`](../../workspace.global.example.json), schema `rules/org-policy/global-config.schema.json`). Override its location with `AIW_GLOBAL_CONFIG` or `--config <path>`, or bypass it for a single run with `AIW_IGNORE_GLOBAL_CONFIG=1`.
 - **Initialize local checkout override (Tier 3, gitignored):** Run `node core/cli.mjs config init --local` to create `workspace.local.json` for checkout-only overrides.
 - **Toggle modules or select enabled harnesses:** Use `node core/cli.mjs modules list` and `node core/cli.mjs modules enable|disable <id> [--global | --local]` (note: `core-governance` is required and cannot be disabled), or set `modules.harnesses.enabled` to only the clients installed on your machine. Rerun `node core/cli.mjs sync` to update runtime mounts without affecting `sync --check`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
-- **Private knowledge (`BYODB`):** Copy `my-knowledge/catalog.example.json` to `my-knowledge/catalog.json`, or list external catalogs under `kb.extraCatalogs` in `~/.agent-workspace-arch/config.json` or `workspace.local.json`. See [`knowledge-base-and-byodb.md`](knowledge-base-and-byodb.md).
+- **Private knowledge (`BYODB`):** Copy `my-knowledge/catalog.example.json` to `my-knowledge/catalog.json`, or list external catalogs under `kb.extraCatalogs` in `~/.ai-agents_workbench/config.json` or `workspace.local.json`. See [`knowledge-base-and-byodb.md`](knowledge-base-and-byodb.md).
 - **Personal MCP servers:** Add machine-specific servers under `mcp.servers` in global or local config (with `default_enabled: false`) and run `sync`. They compile exclusively into gitignored `.agents/local-mcp/`.
 
 ## Step 5: Updating and Uninstalling Cleanly
@@ -108,7 +108,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
   node core/cli.mjs wire --unwire --dry-run --harnesses <harness>
   node core/cli.mjs wire --unwire --harnesses <harness>
   ```
-  For `--copy` installs, `--unwire` checks SHA-256 hashes in `.awa-managed-wire.json` and preserves any user-modified or post-install files (`status: "removed-partial"`). If you linked `awa` globally, run `npm unlink -g agent-workspace-arch`, then delete the repository directory if desired.
+  For `--copy` installs, `--unwire` checks SHA-256 hashes in `.aiw-managed-wire.json` and preserves any user-modified or post-install files (`status: "removed-partial"`). If you linked `aiw` globally, run `npm unlink -g ai-agents_workbench`, then delete the repository directory if desired.
 
 ## Step 6: Configure Your Harness
 

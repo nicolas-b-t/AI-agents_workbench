@@ -128,7 +128,7 @@ function printInstallSummary(result) {
 }
 
 function printHelp() {
-  console.log(`agent-workspace-arch CLI (v${packageInfo.version})
+  console.log(`AI-agents_workbench CLI (v${packageInfo.version})
 
 First local setup (Node.js 22+):
   node core/cli.mjs sync

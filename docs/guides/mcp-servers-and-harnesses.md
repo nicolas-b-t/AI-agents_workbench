@@ -1,6 +1,6 @@
 # MCP Servers, Local Isolation & Target Harnesses
 
-`agent-workspace-arch` includes three local `stdio` MCP servers and compiles configurations for six AI coding clients from one shared definition set.
+`ai-agents_workbench` includes three local `stdio` MCP servers and compiles configurations for six AI coding clients from one shared definition set.
 
 ## Three Isolated `stdio` MCP Servers
 

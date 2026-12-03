@@ -1,7 +1,7 @@
 # Third-Party Compatibility & Quarantine
 
 ## Manual-Only Updates
-`agent-workspace-arch` never runs automated network clones, auto-pulls, or background registries. Operators pull third-party repos manually into gitignored `sources/<repo>/`.
+`ai-agents_workbench` never runs automated network clones, auto-pulls, or background registries. Operators pull third-party repos manually into gitignored `sources/<repo>/`.
 
 ## Post-Update Safety Checks (`node core/cli.mjs scan`)
 - Secret and hidden prompt-injection scan (`SEC-001..003`).
@@ -17,7 +17,7 @@ Never mutate or truncate files inside `sources/`. To adapt upstream behavior, co
 
 ## Module Filtering (`modules.repositories`)
 
-In `~/.agent-workspace-arch/config.json` (Tier 2) or `workspace.local.json` (Tier 3), configure `modules.repositories` to control quarantined sources per machine:
+In `~/.ai-agents_workbench/config.json` (Tier 2) or `workspace.local.json` (Tier 3), configure `modules.repositories` to control quarantined sources per machine:
 - `enabled: false` (or `node core/cli.mjs modules disable repositories`) causes `scan` to skip external repositories (`skipped: true`) and `sync` to project zero external skills.
 - `include` / `exclude` arrays filter external repositories under `sources/` by repository folder name during `sync`.
 

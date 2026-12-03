@@ -10,8 +10,8 @@ Running `node core/cli.mjs sync` compiles OpenCode V2 configuration under `adapt
 
 ## Per-Workspace vs. Global Skill Installation
 
-- **Per-workspace:** Open the `agent-workspace-arch` root folder in OpenCode. `opencode.json` points `"instructions"` at `"AGENTS.md"`.
-- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.config/opencode/skills-agent-workspace-arch`:
+- **Per-workspace:** Open the `ai-agents_workbench` root folder in OpenCode. `opencode.json` points `"instructions"` at `"AGENTS.md"`.
+- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.config/opencode/skills-ai-agents_workbench`:
 
 ```bash
 node core/cli.mjs wire --harnesses opencode
@@ -32,7 +32,7 @@ node core/cli.mjs wire --unwire --harnesses opencode
         "command": ["node", "./mcp/repertory/server.mjs", "--project-root", "."],
         "disabled": true,
         "environment": {
-          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+          "AIW_PROJECT_ROOT": "{env:AIW_PROJECT_ROOT}"
         }
       }
     }
@@ -40,7 +40,7 @@ node core/cli.mjs wire --unwire --harnesses opencode
 }
 ```
 
-Set `AWA_PROJECT_ROOT` in your shell environment if launching outside the workspace root, and enable individual servers explicitly in your local OpenCode configuration only when needed.
+Set `AIW_PROJECT_ROOT` in your shell environment if launching outside the workspace root, and enable individual servers explicitly in your local OpenCode configuration only when needed.
 
 ## Known Schema Gap and Workaround
 
@@ -58,5 +58,5 @@ Note: `core/compiler/emitters/opencode.mjs` currently emits `.opencode/agents/*.
 
 ## Per-Machine Selection
 
-- Limit active harnesses per machine via `modules.harnesses.enabled` (or `harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json` without editing tracked `workspace.json` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- Limit active harnesses per machine via `modules.harnesses.enabled` (or `harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json` without editing tracked `workspace.json` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

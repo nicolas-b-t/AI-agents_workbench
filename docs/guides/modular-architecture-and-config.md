@@ -1,6 +1,6 @@
 # Modular Architecture & 3-Tier Configuration
 
-`agent-workspace-arch` separates workspace capabilities into **9 independent modules** and resolves settings across a **3-tier configuration hierarchy**. This design lets each operator customize active modules, skills, harnesses, private catalogs, and personal MCP servers globally or per checkout without modifying tracked repository files or causing `DRIFT-001` failures.
+`ai-agents_workbench` separates workspace capabilities into **9 independent modules** and resolves settings across a **3-tier configuration hierarchy**. This design lets each operator customize active modules, skills, harnesses, private catalogs, and personal MCP servers globally or per checkout without modifying tracked repository files or causing `DRIFT-001` failures.
 
 ## 1. Modular Application Model (`core/modules/registry.mjs`)
 
@@ -23,7 +23,7 @@ All 9 modules are declared in `core/modules/registry.mjs` and listed under `<mod
 `loadEffectiveConfig` resolves settings from lowest to highest precedence:
 
 1. **Tier 1 — Tracked `workspace.json` (`schemaVersion: "workspace/5"`):** Shared baseline committed to the repository.
-2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.agent-workspace-arch/config.json`, overridden by `AWA_GLOBAL_CONFIG` or `--config <path>`. Validated against [`rules/org-policy/global-config.schema.json`](../../rules/org-policy/global-config.schema.json); template in [`workspace.global.example.json`](../../workspace.global.example.json).
+2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.ai-agents_workbench/config.json`, overridden by `AIW_GLOBAL_CONFIG` or `--config <path>`. Validated against [`rules/org-policy/global-config.schema.json`](../../rules/org-policy/global-config.schema.json); template in [`workspace.global.example.json`](../../workspace.global.example.json).
 3. **Tier 3 — Local Checkout Override (`workspace.local.json`):** Gitignored file (`schemaVersion: "global-config/1"`) at the repository root for checkout-specific overrides.
 
 ### Merge Rules Across Tiers
@@ -54,7 +54,7 @@ node core/cli.mjs config path --global
 node core/cli.mjs config show
 node core/cli.mjs modules list
 
-# Initialize global (~/.agent-workspace-arch/config.json) or local (workspace.local.json)
+# Initialize global (~/.ai-agents_workbench/config.json) or local (workspace.local.json)
 node core/cli.mjs config init --global
 node core/cli.mjs config init --local
 # Pass --force to overwrite an existing config file
@@ -68,8 +68,8 @@ node core/cli.mjs modules disable scaffolding --local
 ### Environment Variables & Per-Invocation Flags
 
 - `--config <path>`: Accepted by `modules`, `config`, `sync`, `wire`, `scan`, `kb`, `audit`, and `scaffold` to target a specific global config file.
-- `AWA_GLOBAL_CONFIG=<path>`: Overrides the default `~/.agent-workspace-arch/config.json` path across commands.
-- `AWA_IGNORE_GLOBAL_CONFIG=1`: Ignores Tier 2 global config for a single run while preserving Tier 1 (`workspace.json`) and Tier 3 (`workspace.local.json`).
+- `AIW_GLOBAL_CONFIG=<path>`: Overrides the default `~/.ai-agents_workbench/config.json` path across commands.
+- `AIW_IGNORE_GLOBAL_CONFIG=1`: Ignores Tier 2 global config for a single run while preserving Tier 1 (`workspace.json`) and Tier 3 (`workspace.local.json`).
 - `--json`: Supported on `modules list|enable|disable` and `config show|init|path` for machine-readable output.
 
 > **Important:** After changing `modules` or `harnesses` in global or local config, run `node core/cli.mjs sync` to update `.agents/skills/`, `.agents/runtime-config.json`, and `.agents/local-mcp/`.
@@ -78,7 +78,7 @@ node core/cli.mjs modules disable scaffolding --local
 
 ### Skills-Only Mode
 
-Keep governance rules and core skills active while disabling KB, external repositories, MCPs, and scaffolding in `~/.agent-workspace-arch/config.json`:
+Keep governance rules and core skills active while disabling KB, external repositories, MCPs, and scaffolding in `~/.ai-agents_workbench/config.json`:
 
 ```json
 {
@@ -144,7 +144,7 @@ Run `node core/cli.mjs sync` to update runtime mounts. `npm run sync:check` rema
 
 ### Share Private BYODB Catalogs Globally
 
-Register shared private catalogs once in `~/.agent-workspace-arch/config.json` (and optionally hide the demo corpus):
+Register shared private catalogs once in `~/.ai-agents_workbench/config.json` (and optionally hide the demo corpus):
 
 ```json
 {

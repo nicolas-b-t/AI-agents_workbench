@@ -1,6 +1,6 @@
-# Documentation Index — `agent-workspace-arch`
+# Documentation Index - AI-agents_workbench
 
-Central hub for the Markdown documentation in `agent-workspace-arch` (`v5.0.3`).
+Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.0.0`).
 
 ## Educational and usage guides (`docs/guides/`)
 
@@ -36,6 +36,7 @@ Index: [`guides/harnesses/README.md`](guides/harnesses/README.md) (`antigravity`
 
 | Document | Scope |
 |---|---|
+| [`concept.md`](concept.md) | Product concept, audience, principles, name, and non-goals. |
 | [`arquitetura.md`](arquitetura.md) | Architecture overview: components, 9 modules, 3-tier precedence, compilation, and verification gates. |
 | [`onboarding-operator.md`](onboarding-operator.md) | First-time local setup checklist (`node >= 22`, `sync`, Prompt 0, optional global config). |
 | [`advanced-setup.md`](advanced-setup.md) | Workspace updates, 3-tier global config and module toggles, personal MCPs, global `wire`, and verification. |

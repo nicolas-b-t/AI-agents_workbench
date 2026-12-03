@@ -76,7 +76,7 @@ test('sync --check reports zero drift', async () => {
 
 test('first-time local setup needs only sync and preserves a local skill on reapply', async () => {
   const tempRoot = await fs.realpath(os.tmpdir());
-  const dir = await fs.mkdtemp(path.join(tempRoot, 'awa-first-setup-'));
+  const dir = await fs.mkdtemp(path.join(tempRoot, 'aiw-first-setup-'));
   try {
     for (const entry of ['AGENTS.md', 'package.json', 'workspace.json', 'core', 'agents', 'skills', 'mcp', 'demo-kb']) {
       await fs.cp(path.join(ROOT, entry), path.join(dir, entry), { recursive: true });
@@ -106,13 +106,13 @@ test('first-time local setup needs only sync and preserves a local skill on reap
   } finally {
     const resolved = await fs.realpath(dir);
     assert.equal(path.dirname(resolved), tempRoot);
-    assert.ok(path.basename(resolved).startsWith('awa-first-setup-'));
+    assert.ok(path.basename(resolved).startsWith('aiw-first-setup-'));
     await fs.rm(resolved, { recursive: true, force: true });
   }
 });
 
 test('personal workspace.local.json MCP servers never leak into tracked adapters or maps', async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-local-mcp-'));
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-local-mcp-'));
   try {
     await fs.mkdir(path.join(tmpDir, 'skills', 'project-initiation'), { recursive: true });
     await fs.mkdir(path.join(tmpDir, 'agents', 'workspace-auditor'), { recursive: true });

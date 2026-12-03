@@ -12,11 +12,11 @@ export function resolveGlobalConfigPath({ globalConfigPath, homeDir } = {}) {
   if (typeof globalConfigPath === 'string' && globalConfigPath.trim().length > 0) {
     return path.resolve(globalConfigPath.trim());
   }
-  const envPath = process.env.AWA_GLOBAL_CONFIG;
+  const envPath = process.env.AIW_GLOBAL_CONFIG;
   if (typeof envPath === 'string' && envPath.trim().length > 0) {
     return path.resolve(envPath.trim());
   }
-  return path.join(homeDir || os.homedir(), '.agent-workspace-arch', 'config.json');
+  return path.join(homeDir || os.homedir(), '.ai-agents_workbench', 'config.json');
 }
 
 async function readOptionalJson(filePath) {
@@ -118,7 +118,7 @@ export async function loadEffectiveConfig(projectRoot, {
 } = {}) {
   const root = path.resolve(projectRoot);
   const resolvedGlobalPath = resolveGlobalConfigPath({ globalConfigPath, homeDir });
-  const skipGlobal = Boolean(ignoreGlobal) || process.env.AWA_IGNORE_GLOBAL_CONFIG === '1';
+  const skipGlobal = Boolean(ignoreGlobal) || process.env.AIW_IGNORE_GLOBAL_CONFIG === '1';
 
   const workspaceConfig = (await readOptionalJson(path.join(root, 'workspace.json'))) || {};
   const globalConfig = skipGlobal ? null : await readOptionalJson(resolvedGlobalPath);

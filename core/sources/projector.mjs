@@ -15,7 +15,7 @@ import {
 } from '../lib/link-utils.mjs';
 import { scanSecretsInTarget } from '../security/scanner.mjs';
 
-export const MANAGED_SKILLS_MANIFEST = '.awa-managed-skills.json';
+export const MANAGED_SKILLS_MANIFEST = '.aiw-managed-skills.json';
 const SYMLINK_HARNESSES = ['antigravity', 'claude-code', 'codex', 'opencode', 'chatgpt'];
 
 function mountPaths(root, enabledHarnesses = SYMLINK_HARNESSES) {
@@ -293,7 +293,7 @@ export async function projectSkillLinks(projectRoot, {
     }
   }
   const tempRoot = externalSkills.length > 0 ? await fs.realpath(os.tmpdir()) : null;
-  const stagingDir = tempRoot ? await fs.mkdtemp(path.join(tempRoot, 'awa-approved-skills-')) : null;
+  const stagingDir = tempRoot ? await fs.mkdtemp(path.join(tempRoot, 'aiw-approved-skills-')) : null;
   try {
     for (const [index, skill] of externalSkills.entries()) {
       desiredSkills.push(await snapshotExternalSkill(root, stagingDir, skill, index));

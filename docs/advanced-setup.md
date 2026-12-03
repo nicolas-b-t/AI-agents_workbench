@@ -10,7 +10,7 @@ Set `harnesses.enabled` in `workspace.json` to choose adapters. The local `.agen
 
 Configuration resolves across three tiers (`workspace.json` < global user config < `workspace.local.json`), keeping tracked `adapters/` and `maps/` isolated from personal overrides (`DRIFT-001`):
 
-- **Global config (Tier 2):** `~/.agent-workspace-arch/config.json` (or `AWA_GLOBAL_CONFIG`, or `--config <path>`), templated in `workspace.global.example.json` (`global-config/1`).
+- **Global config (Tier 2):** `~/.ai-agents_workbench/config.json` (or `AIW_GLOBAL_CONFIG`, or `--config <path>`), templated in `workspace.global.example.json` (`global-config/1`).
 - **Manage config & modules via CLI:**
   - `node core/cli.mjs config init --global` (or `--local` for `workspace.local.json`)
   - `node core/cli.mjs config show` / `node core/cli.mjs config path`
@@ -33,8 +33,6 @@ node core/cli.mjs wire --unwire --harnesses codex
 ```
 
 Reapplying a managed copy reports a conflict when it would overwrite a local edit. Converting a managed copy to a link also reports a conflict when local files would be lost. Resolve the conflict before retrying.
-
-If you used Codex global wiring before 5.0.3, use the `--unwire` preview and removal above before applying the new layout. Codex unwiring supports the old `~/.codex/skills-agent-workspace-arch` location when this workspace owns it.
 
 ## Verify Changes
 

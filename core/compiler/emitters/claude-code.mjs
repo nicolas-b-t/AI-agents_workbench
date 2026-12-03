@@ -10,7 +10,7 @@ export function emitClaudeCode({ workspaceConfig, agents, mcpServers, rootAgents
   files['adapters/claude-code/.claude-plugin/plugin.json'] = `${JSON.stringify({
     name: workspaceConfig.name,
     version: workspaceConfig.version,
-    description: 'Portable agent workspace plugin for Claude Code',
+    description: 'Portable AI-agents_workbench plugin for Claude Code',
     agents: agentFileRefs
   }, null, 2)}\n`;
 

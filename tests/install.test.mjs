@@ -14,7 +14,7 @@ import { exists, readJson, readTextLF } from '../core/lib/fs-utils.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'core', 'cli.mjs');
 
-async function tempDir(prefix = 'awa-install-') {
+async function tempDir(prefix = 'aiw-install-') {
   const base = await fs.realpath(os.tmpdir());
   return fs.mkdtemp(path.join(base, prefix));
 }
@@ -235,7 +235,7 @@ test('wire installs managed copies into an isolated home', async () => {
     const skill = path.join(fakeHome, '.agents', 'skills', 'project-initiation', 'SKILL.md');
     assert.ok(await exists(skill));
     assert.match(await readTextLF(skill), /name: project-initiation/);
-    assert.ok(await exists(path.join(fakeHome, '.agents', 'skills', 'project-initiation', '.awa-managed-wire.json')));
+    assert.ok(await exists(path.join(fakeHome, '.agents', 'skills', 'project-initiation', '.aiw-managed-wire.json')));
   } finally {
     await cleanup(dest, fakeHome);
   }
@@ -266,7 +266,7 @@ test('CLI exposes install and returns a JSON plan', async () => {
 
 test(
   'full verification passes in a fresh install',
-  { skip: process.env.AWA_INSTALL_FULL_CHECK === '1' ? 'nested full check' : false },
+  { skip: process.env.AIW_INSTALL_FULL_CHECK === '1' ? 'nested full check' : false },
   async () => {
     const dest = await tempDir();
     try {

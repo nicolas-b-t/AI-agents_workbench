@@ -16,7 +16,7 @@ function runCli(args) {
 }
 
 test('wire previews dry-run, applies, and unwires symlink/junction cleanly inside isolated HOME', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-home-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-home-'));
   try {
     const dry = await applyGlobalWire(ROOT, {
       homeDir: fakeHome,
@@ -56,7 +56,7 @@ test('wire previews dry-run, applies, and unwires symlink/junction cleanly insid
 });
 
 test('wire --apply refuses to overwrite pre-existing unmanaged directory and preserves user files', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-conflict-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-conflict-'));
   try {
     const destDir = path.join(fakeHome, '.agents', 'skills', 'project-initiation');
     await fs.mkdir(destDir, { recursive: true });
@@ -79,7 +79,7 @@ test('wire --apply refuses to overwrite pre-existing unmanaged directory and pre
 });
 
 test('CLI wire --unwire actually uninstalls managed link and --unwire --dry-run only previews', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-unwire-cli-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-unwire-cli-'));
   try {
     const applyRes = runCli(['wire', '--apply', '--harnesses', 'codex', '--home', fakeHome]);
     assert.equal(applyRes.status, 0, applyRes.stderr);
@@ -109,13 +109,13 @@ test('CLI wire --unwire actually uninstalls managed link and --unwire --dry-run 
 });
 
 test('wire --copy marks ownership, allows idempotent re-apply, unwires cleanly, and protects unmanaged dirs on --unwire', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-copy-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-copy-'));
   try {
     const first = runCli(['wire', '--apply', '--copy', '--harnesses', 'antigravity', '--home', fakeHome]);
     assert.equal(first.status, 0, first.stderr);
-    const destDir = path.join(fakeHome, '.gemini', 'antigravity', 'skills-agent-workspace-arch');
+    const destDir = path.join(fakeHome, '.gemini', 'antigravity', 'skills-ai-agents_workbench');
     const marker = JSON.parse(await fs.readFile(path.join(destDir, MANAGED_MARKER_FILE), 'utf8'));
-    assert.equal(marker.managedBy, 'agent-workspace-arch');
+    assert.equal(marker.managedBy, 'ai-agents_workbench');
 
     // Re-applying over managed copy succeeds cleanly
     const second = runCli(['wire', '--apply', '--copy', '--harnesses', 'antigravity', '--home', fakeHome]);
@@ -147,12 +147,12 @@ test('wire --copy marks ownership, allows idempotent re-apply, unwires cleanly, 
 });
 
 test('wire --unwire preserves files added or modified after wire --copy install', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-wire-preserve-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-wire-preserve-'));
   try {
     const installRes = runCli(['wire', '--apply', '--copy', '--harnesses', 'claude-code', '--home', fakeHome]);
     assert.equal(installRes.status, 0, installRes.stderr);
 
-    const destDir = path.join(fakeHome, '.claude', 'skills-agent-workspace-arch');
+    const destDir = path.join(fakeHome, '.claude', 'skills-ai-agents_workbench');
     const addedRootFile = path.join(destDir, 'added-after-install.md');
     const addedNestedFile = path.join(destDir, 'custom-dir', 'note.txt');
     await fs.writeFile(addedRootFile, 'keep root addition\n', 'utf8');
@@ -179,12 +179,12 @@ test('wire --unwire preserves files added or modified after wire --copy install'
 });
 
 test('wire rejects reapply and link conversion without modifying a locally edited installation', async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-wire-conflict-'));
+  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-wire-conflict-'));
   try {
     const args = ['--harnesses', 'claude-code', '--home', fakeHome];
     const first = runCli(['wire', '--apply', '--copy', ...args]);
     assert.equal(first.status, 0, first.stderr);
-    const dest = path.join(fakeHome, '.claude', 'skills-agent-workspace-arch');
+    const dest = path.join(fakeHome, '.claude', 'skills-ai-agents_workbench');
     const skill = path.join(dest, 'project-initiation', 'SKILL.md');
     const unaffected = path.join(dest, 'workspace-bootstrap', 'SKILL.md');
     const marker = path.join(dest, MANAGED_MARKER_FILE);
@@ -218,10 +218,10 @@ test('wire rejects reapply and link conversion without modifying a locally edite
 
 test('Codex wire installs individual skills, and unwire cleans recognized legacy links', async () => {
   const parent = await fs.realpath(os.tmpdir());
-  const fakeHome = await fs.mkdtemp(path.join(parent, 'awa-codex-upgrade-'));
+  const fakeHome = await fs.mkdtemp(path.join(parent, 'aiw-codex-upgrade-'));
   try {
     const args = ['--harnesses', 'codex', '--home', fakeHome];
-    const legacy = path.join(fakeHome, '.codex', 'skills-agent-workspace-arch');
+    const legacy = path.join(fakeHome, '.codex', 'skills-ai-agents_workbench');
     const native = path.join(fakeHome, '.agents', 'skills');
     const personal = path.join(native, 'personal-skill', 'SKILL.md');
     await fs.mkdir(path.dirname(personal), { recursive: true });
@@ -249,7 +249,7 @@ test('Codex wire installs individual skills, and unwire cleans recognized legacy
 
 test('Codex wire refuses a redirected user skill root without changing its target', async () => {
   const parent = await fs.realpath(os.tmpdir());
-  const fakeHome = await fs.mkdtemp(path.join(parent, 'awa-codex-redirect-'));
+  const fakeHome = await fs.mkdtemp(path.join(parent, 'aiw-codex-redirect-'));
   try {
     const redirected = path.join(fakeHome, 'other-library');
     await fs.mkdir(redirected);
@@ -266,7 +266,7 @@ test('Codex wire refuses a redirected user skill root without changing its targe
 });
 
 test('createDirLink resolves relative targets through a symlinked parent', { skip: process.platform === 'win32' ? 'POSIX-only symlink depth check' : false }, async () => {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-link-depth-'));
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-link-depth-'));
   try {
     const realParent = path.join(base, 'real', 'nested');
     await fs.mkdir(realParent, { recursive: true });

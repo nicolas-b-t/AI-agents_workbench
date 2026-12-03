@@ -3,7 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 
 export function parseMcpCliArgs(argv = process.argv.slice(2)) {
-  let projectRoot = process.env.AWA_PROJECT_ROOT || '';
+  let projectRoot = process.env.AIW_PROJECT_ROOT || '';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--project-root' && argv[i + 1]) {
@@ -13,7 +13,7 @@ export function parseMcpCliArgs(argv = process.argv.slice(2)) {
     }
   }
   if (!projectRoot) {
-    throw new Error('Missing required --project-root <dir> argument (or AWA_PROJECT_ROOT)');
+    throw new Error('Missing required --project-root <dir> argument (or AIW_PROJECT_ROOT)');
   }
   const resolved = path.resolve(projectRoot);
   if (!fsSync.existsSync(resolved) || !fsSync.statSync(resolved).isDirectory()) {

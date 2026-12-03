@@ -9,8 +9,8 @@ Running `node core/cli.mjs sync` compiles the `dsh` bundle under `adapters/dsh/`
 
 ## Per-Workspace vs. Global Skill Installation
 
-- **Per-workspace:** Point `dsh` to the `agent-workspace-arch` root or `adapters/dsh/` bundle.
-- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.dsh/skills-agent-workspace-arch`:
+- **Per-workspace:** Point `dsh` to the `ai-agents_workbench` root or `adapters/dsh/` bundle.
+- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.dsh/skills-ai-agents_workbench`:
 
 ```bash
 node core/cli.mjs wire --harnesses dsh
@@ -47,5 +47,5 @@ Enable specific servers only in your runtime override/config when required (`ORG
 
 ## Per-Machine Selection
 
-- To enable or restrict `dsh` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or restrict `dsh` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

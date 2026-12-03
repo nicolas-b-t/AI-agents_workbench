@@ -11,7 +11,7 @@ import { readJson, readTextLF } from '../core/lib/fs-utils.mjs';
 const cli = fileURLToPath(new URL('../core/cli.mjs', import.meta.url));
 
 test('scaffoldProject creates baseline PMBOK/ASD-STE100 structure and rejects bad slugs', async () => {
-  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-scaffold-'));
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-scaffold-'));
   try {
     const res = await scaffoldProject(tmpRoot, {
       slug: 'sample-api-service',
@@ -41,7 +41,7 @@ test('scaffoldProject creates baseline PMBOK/ASD-STE100 structure and rejects ba
 });
 
 test('scaffold CLI records the brief and rejects paths outside the workspace', async () => {
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-brief-'));
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-brief-'));
   try {
     const workspace = path.join(temp, 'workspace');
     const external = path.join(temp, 'external');

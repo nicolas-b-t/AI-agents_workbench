@@ -25,7 +25,7 @@ test('demo-kb contains 10 public standards and supports bounded excerpt reads', 
 });
 
 test('BYODB supports user extra catalog in temporary workspace without copying files', async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-byodb-'));
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-byodb-'));
   try {
     await fs.mkdir(path.join(tmpDir, 'my-knowledge', 'files'), { recursive: true });
     await fs.writeFile(path.join(tmpDir, 'my-knowledge', 'files', 'custom.md'), '# Custom Rule\nZero copy lookup test.\n');
@@ -56,7 +56,7 @@ test('BYODB supports user extra catalog in temporary workspace without copying f
 });
 
 test('scoped lookup skips unrelated catalogs and read stops at the first matching ID', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-catalog-order-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-catalog-order-'));
   try {
     const fixture = {
       'workspace.json': { kb: { extraCatalogs: ['./demo-kb/catalog.json', './extra/catalog.json'] } },

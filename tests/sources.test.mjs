@@ -13,7 +13,7 @@ import { MANAGED_SKILLS_MANIFEST, projectSkillLinks } from '../core/sources/proj
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'cli.mjs');
 
 async function makeTempWorkspace() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-sources-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-sources-'));
   await fs.mkdir(path.join(dir, 'skills', 'project-initiation'), { recursive: true });
   await fs.writeFile(
     path.join(dir, 'skills', 'project-initiation', 'SKILL.md'),

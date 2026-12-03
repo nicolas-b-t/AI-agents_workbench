@@ -1,8 +1,8 @@
-# Agent Workspace Arch v5 — Architecture
+# AI-agents_workbench v6 - Architecture
 
 > Navigation: [Central documentation index](README.md) · [Modular architecture guide](guides/modular-architecture-and-config.md)
 
-**Agent Workspace Arch** is an installable environment that helps the agents of one operator find projects, reuse approved resources, and execute tasks with less exploration, rework, and context. The workspace organizes the rules, skills, profiles, tools, and references that clients load per task. The client, such as Codex or OpenCode, runs the agent.
+**AI-agents_workbench** is a portable workbench for AI coding agents. It helps one operator organize projects, reuse approved resources, and execute tasks with less exploration, rework, and context. The workbench organizes the rules, skills, profiles, tools, and references that clients load per task. The client, such as Codex or OpenCode, runs the agent.
 
 ## From source to configuration
 
@@ -31,7 +31,7 @@ For example, when starting a project, the client can use the initiation skill to
 The workspace organizes its capabilities into **9 modules** (`core/modules/registry.mjs`): `core-governance` (`required: true`) and 8 optional dependent modules (`skills`, `agents`, `mcp`, `kb`, `repositories`, `harnesses`, `auditing` under `ORG-010`, and `scaffolding`). The `node core/cli.mjs modules list|enable|disable` and `config show|init|path` subcommands manage modules and overrides across 3 tiers (`core/config/index.mjs`):
 
 1. **`workspace.json` (tracked):** Project baseline; drives the tracked generation of `adapters/` and `maps/` so `sync --check` and `DRIFT-001` never break because of local preferences.
-2. **Global user configuration:** `~/.agent-workspace-arch/config.json` (or `AWA_GLOBAL_CONFIG` / `--config <path>`), with the `global-config/1` schema (`rules/org-policy/global-config.schema.json`).
+2. **Global user configuration:** `~/.ai-agents_workbench/config.json` (or `AIW_GLOBAL_CONFIG` / `--config <path>`), with the `global-config/1` schema (`rules/org-policy/global-config.schema.json`).
 3. **`workspace.local.json` (gitignored):** Overrides specific to the current checkout.
 
 ## Compilation, isolation, and verification flow

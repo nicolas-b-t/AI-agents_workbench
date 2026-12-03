@@ -14,8 +14,8 @@ export function emitAntigravity({ workspaceConfig, agents, mcpServers, rootAgent
   files['adapters/antigravity/.antigravity-plugin/plugin.json'] = `${JSON.stringify({
     name: workspaceConfig.name,
     version: workspaceConfig.version,
-    description: 'Portable agent workspace plugin for Antigravity',
-    author: { name: 'agent-workspace-arch' },
+    description: 'Portable AI-agents_workbench plugin for Antigravity',
+    author: { name: 'ai-agents_workbench' },
     license: 'Apache-2.0'
   }, null, 2)}\n`;
 

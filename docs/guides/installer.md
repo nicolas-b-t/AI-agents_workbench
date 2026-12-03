@@ -1,12 +1,12 @@
 # Installer Guide
 
-`node core/cli.mjs install` creates a fresh `agent-workspace-arch` installation
+`node core/cli.mjs install` creates a fresh `ai-agents_workbench` installation
 from a public template checkout. It detects the local tools and harnesses, asks
 which harnesses should use the new workspace, copies only public template files,
 runs `sync`, and verifies the result.
 
 The installer never renames the workspace. The destination keeps the name
-`agent-workspace-arch`. To use a different name, edit `package.json` and
+`ai-agents_workbench`. To use a different name, edit `package.json` and
 `workspace.json` after installation.
 
 ## Requirements
@@ -68,7 +68,7 @@ node core/cli.mjs install --dest ../my-workspace --harnesses codex --yes --json
 | `--copy-links` | Pass copy mode to `sync` instead of directory links. |
 | `--wire` | After installation, preview and apply global skill wiring. |
 | `--wire-copy` | Use managed copies for `wire` instead of links. |
-| `--global-config` | Create `~/.agent-workspace-arch/config.json` if it does not exist. Existing files are never overwritten. |
+| `--global-config` | Create `~/.ai-agents_workbench/config.json` if it does not exist. Existing files are never overwritten. |
 | `--config <path>` | Alternate global config path. |
 | `--home <dir>` | Alternate home directory for detection, `wire`, and global config. |
 | `--install-deps` | Install missing Git with `winget` or `brew` without prompting. |

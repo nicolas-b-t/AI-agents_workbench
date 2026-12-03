@@ -3,7 +3,7 @@
 ## Generated Adapter Files
 
 Running `node core/cli.mjs sync` compiles the Antigravity adapter under `adapters/antigravity/`:
-- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "agent-workspace-arch"`, `version: "5.0.3"`).
+- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.0.0"`).
 - `rules/AGENTS.md` — Shared Prompt 0 rules compiled from root `AGENTS.md`.
 - `agents/{architecture-planner,project-operator,workspace-auditor}.md` — Compiled agent profiles.
 - `mcp_config.json` — MCP server definitions (`default_enabled: false`).
@@ -11,8 +11,8 @@ Running `node core/cli.mjs sync` compiles the Antigravity adapter under `adapter
 
 ## Per-Workspace vs. Global Skill Installation
 
-- **Per-workspace:** Open the `agent-workspace-arch` root folder directly in Antigravity. Antigravity reads root `AGENTS.md` and `.agents/skills/`.
-- **Global skill wiring:** Preview, apply, or remove the global link under `~/.gemini/antigravity/skills-agent-workspace-arch`:
+- **Per-workspace:** Open the `ai-agents_workbench` root folder directly in Antigravity. Antigravity reads root `AGENTS.md` and `.agents/skills/`.
+- **Global skill wiring:** Preview, apply, or remove the global link under `~/.gemini/antigravity/skills-ai-agents_workbench`:
 
 ```bash
 node core/cli.mjs wire --harnesses antigravity
@@ -56,5 +56,5 @@ Pass `--copy` to `--apply` if you want SHA-256-tracked file copies instead of a 
 
 ## Per-Machine Selection
 
-- Limit active harnesses per machine via `modules.harnesses.enabled` (or `harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json` without editing tracked `workspace.json` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- Limit active harnesses per machine via `modules.harnesses.enabled` (or `harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json` without editing tracked `workspace.json` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

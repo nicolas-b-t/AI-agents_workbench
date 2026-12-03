@@ -218,7 +218,7 @@ export async function replaceManagedCopyWithLink(destDir, sourceDir, {
   if (preservedFiles.length > 0) return { preservedFiles };
 
   const parent = path.dirname(dest);
-  const temp = await fs.mkdtemp(path.join(parent, '.awa-convert-'));
+  const temp = await fs.mkdtemp(path.join(parent, '.aiw-convert-'));
   const staged = path.join(temp, 'next');
   const backup = path.join(temp, 'previous');
   try {

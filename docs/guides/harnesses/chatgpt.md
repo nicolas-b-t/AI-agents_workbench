@@ -11,7 +11,7 @@ Running `node core/cli.mjs sync` compiles the ChatGPT Universal Plugins bundle u
 
 ## Global Skill Installation
 
-Preview, apply, or remove the global skill mount under `~/.agents/skills-agent-workspace-arch`:
+Preview, apply, or remove the global skill mount under `~/.agents/skills-ai-agents_workbench`:
 
 ```bash
 node core/cli.mjs wire --harnesses chatgpt
@@ -19,7 +19,7 @@ node core/cli.mjs wire --apply --harnesses chatgpt
 node core/cli.mjs wire --unwire --harnesses chatgpt
 ```
 
-Note: If you use both Codex and ChatGPT on the same machine, Codex installs individual skills under `~/.agents/skills/<skill>/`, whereas ChatGPT `wire` places its mount at `~/.agents/skills-agent-workspace-arch`.
+Note: If you use both Codex and ChatGPT on the same machine, Codex installs individual skills under `~/.agents/skills/<skill>/`, whereas ChatGPT `wire` places its mount at `~/.agents/skills-ai-agents_workbench`.
 
 ## Configuring MCP Servers
 
@@ -41,7 +41,7 @@ Note: If you use both Codex and ChatGPT on the same machine, Codex installs indi
 
 ### Known Packaging Gap and Workaround
 Note: `adapters/chatgpt/mcp.json` references `./mcp/<server>/server.mjs`, which resolves cleanly from the workspace root but fails if ChatGPT Desktop launches the plugin with `adapters/chatgpt/` as its working directory.
-- **Workaround:** Ensure the ChatGPT Desktop local executor runs with the `agent-workspace-arch` workspace root as working directory, or configure local MCP commands to reference the workspace's `mcp/<server>/server.mjs` and `--project-root` directly.
+- **Workaround:** Ensure the ChatGPT Desktop local executor runs with the `ai-agents_workbench` workspace root as working directory, or configure local MCP commands to reference the workspace's `mcp/<server>/server.mjs` and `--project-root` directly.
 
 ## Capability Mappings
 
@@ -54,5 +54,5 @@ Note: `adapters/chatgpt/mcp.json` references `./mcp/<server>/server.mjs`, which 
 
 ## Per-Machine Selection
 
-- To enable or restrict `chatgpt` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or restrict `chatgpt` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

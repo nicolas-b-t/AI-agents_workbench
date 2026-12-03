@@ -28,11 +28,11 @@ jobs:
         shell: bash
         run: |
           set +e
-          node core/cli.mjs install --dest ../awa-install-smoke --harnesses codex --yes > ../awa-install-smoke.log 2>&1
+          node core/cli.mjs install --dest ../aiw-install-smoke --harnesses codex --yes > ../aiw-install-smoke.log 2>&1
           status=$?
-          cat ../awa-install-smoke.log
+          cat ../aiw-install-smoke.log
           if [ "$status" -ne 0 ]; then
-            tail -n 20 ../awa-install-smoke.log | while IFS= read -r line; do
+            tail -n 20 ../aiw-install-smoke.log | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error title=Smoke install::$line"
             done
           fi

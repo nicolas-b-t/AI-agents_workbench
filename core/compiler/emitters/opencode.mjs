@@ -17,7 +17,7 @@ export function emitOpencode({ agents, mcpServers, rootAgentsMd }) {
       command: commandArr,
       disabled: true,
       environment: {
-        AWA_PROJECT_ROOT: '{env:AWA_PROJECT_ROOT}'
+        AIW_PROJECT_ROOT: '{env:AIW_PROJECT_ROOT}'
       }
     };
   }

@@ -11,8 +11,8 @@ Running `node core/cli.mjs sync` compiles the Claude Code plugin bundle under `a
 
 ## Per-Workspace vs. Global Skill Installation
 
-- **Per-workspace:** Open the `agent-workspace-arch` root folder in Claude Code. Root `CLAUDE.md` delegates directly to `@AGENTS.md`, and `.agents/skills/` is immediately available.
-- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.claude/skills-agent-workspace-arch`:
+- **Per-workspace:** Open the `ai-agents_workbench` root folder in Claude Code. Root `CLAUDE.md` delegates directly to `@AGENTS.md`, and `.agents/skills/` is immediately available.
+- **Global skill wiring:** Preview, apply, or remove the global mount under `~/.claude/skills-ai-agents_workbench`:
 
 ```bash
 node core/cli.mjs wire --harnesses claude-code
@@ -39,7 +39,7 @@ node core/cli.mjs wire --unwire --harnesses claude-code
 
 ### Known Packaging Gap and Workaround
 Note: `adapters/claude-code/.mcp.json` currently uses `./mcp/<server>/server.mjs` and `${CLAUDE_PLUGIN_ROOT}/../..`, which assumes Claude Code starts with the workspace root as working directory and expects the plugin to live two levels beneath the workspace root.
-- **Workaround:** Run Claude Code from the `agent-workspace-arch` workspace root, or point a local/personal Claude MCP entry directly to the workspace's `mcp/<server>/server.mjs` and `--project-root` in your user config rather than loading `adapters/claude-code/` as an isolated standalone plugin directory.
+- **Workaround:** Run Claude Code from the `ai-agents_workbench` workspace root, or point a local/personal Claude MCP entry directly to the workspace's `mcp/<server>/server.mjs` and `--project-root` in your user config rather than loading `adapters/claude-code/` as an isolated standalone plugin directory.
 
 ## Capability Mappings
 
@@ -54,5 +54,5 @@ Note: `adapters/claude-code/.mcp.json` currently uses `./mcp/<server>/server.mjs
 
 ## Per-Machine Selection
 
-- To enable or restrict `claude-code` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.agent-workspace-arch/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
+- To enable or restrict `claude-code` per machine without editing tracked `workspace.json`, set `harnesses.enabled` (or `modules.harnesses.enabled`) in `~/.ai-agents_workbench/config.json` or `workspace.local.json`, then run `node core/cli.mjs sync` ([`../modular-architecture-and-config.md`](../modular-architecture-and-config.md)).
 - [Central Documentation Index](../../README.md)

@@ -1,6 +1,6 @@
-# agent-workspace-arch
+# AI-agents_workbench
 
-Portable, multi-harness workspace for AI coding agents. Author rules, skills, agents, and local MCP servers once; compile them for Antigravity, Claude Code, Codex, OpenCode, DeepSeek Harness, and ChatGPT.
+A portable workbench for AI coding agents. Author rules, skills, agents, local MCP servers, and private references once; compile them for Antigravity, Claude Code, Codex, OpenCode, DeepSeek Harness, and ChatGPT.
 
 Zero npm dependencies. Node.js 22 or later.
 
@@ -9,13 +9,13 @@ Zero npm dependencies. Node.js 22 or later.
 Use this repository as a GitHub template, or clone it. From the checkout:
 
 ```bash
-node core/cli.mjs install --dest ../my-workspace
+node core/cli.mjs install --dest ../my-workbench
 ```
 
 The installer handles setup:
 
 - detects Node, Git, and installed harnesses;
-- asks which harnesses should use the workspace;
+- asks which harnesses should use the workbench;
 - copies only public template files;
 - writes `workspace.local.json` when you select a harness subset;
 - generates adapters and maps with `sync`;
@@ -26,16 +26,18 @@ It can install Git with `winget` or `brew`. Global config and global skill wirin
 Non-interactive example:
 
 ```bash
-node core/cli.mjs install --dest ../my-workspace --harnesses opencode,codex --yes
+node core/cli.mjs install --dest ../my-workbench --harnesses opencode,codex --yes
 ```
 
 ## Use
 
-Open the new workspace in your harness and ask it to read `AGENTS.md`. Start a project with:
+Open the new workbench in your harness and ask it to read `AGENTS.md`. Start a project with:
 
 ```bash
 node core/cli.mjs scaffold --slug my-project --title "My Project"
 ```
+
+The CLI is also exposed as `aiw` when linked.
 
 ## Included
 
@@ -49,7 +51,7 @@ node core/cli.mjs scaffold --slug my-project --title "My Project"
 
 | Command | Purpose |
 |---|---|
-| `node core/cli.mjs install` | Create a new workspace. |
+| `node core/cli.mjs install` | Create a new workbench. |
 | `node core/cli.mjs sync` | Regenerate adapters, maps, and skill mounts. |
 | `node core/cli.mjs wire` | Preview or apply global skill wiring. |
 | `node core/cli.mjs modules` | Inspect or toggle modules. |
@@ -61,6 +63,7 @@ Full reference: [CLI and workflows](docs/guides/cli-and-workflows.md).
 
 ## Documentation
 
+- [Product concept](docs/concept.md)
 - [Documentation index](docs/README.md)
 - [Installer guide](docs/guides/installer.md)
 - [First-time setup](docs/onboarding-operator.md)
