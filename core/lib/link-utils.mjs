@@ -306,8 +306,14 @@ export async function createDirLink(linkPath, targetPath, {
       fsSync.symlinkSync(absTarget, absLink, 'junction');
       return { mode: 'junction', linkPath: absLink, targetPath: absTarget };
     }
-    const relTarget = path.relative(linkParent, absTarget);
-    fsSync.symlinkSync(relTarget, absLink, 'dir');
+    // Resolve both paths before computing the relative target. On macOS the
+    // temporary directory lives under /var/..., a symlink to /private/var/...;
+    // a relative target computed from the logical path resolves one level too
+    // shallow and produces a dangling link.
+    const realParent = await fs.realpath(linkParent).catch(() => path.resolve(linkParent));
+    const realTarget = await fs.realpath(absTarget).catch(() => absTarget);
+    const relTarget = path.relative(realParent, realTarget);
+    fsSync.symlinkSync(relTarget === '' ? absTarget : relTarget, absLink, 'dir');
     return { mode: 'symlink', linkPath: absLink, targetPath: absTarget };
   } catch (err) {
     if (err && (err.code === 'EPERM' || err.code === 'ENOTSUP')) {

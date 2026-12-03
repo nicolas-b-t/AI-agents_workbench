@@ -264,3 +264,23 @@ test('Codex wire refuses a redirected user skill root without changing its targe
     await fs.rm(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('createDirLink resolves relative targets through a symlinked parent', { skip: process.platform === 'win32' ? 'POSIX-only symlink depth check' : false }, async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'awa-link-depth-'));
+  try {
+    const realParent = path.join(base, 'real', 'nested');
+    await fs.mkdir(realParent, { recursive: true });
+    const linkParent = path.join(base, 'link-parent');
+    await fs.symlink(path.join('real', 'nested'), linkParent, 'dir');
+    const target = path.join(base, 'target-skill');
+    await fs.mkdir(target, { recursive: true });
+    await fs.writeFile(path.join(target, 'SKILL.md'), 'name: regression\n', 'utf8');
+
+    const linkPath = path.join(linkParent, 'skill');
+    const result = await createDirLink(linkPath, target);
+    assert.equal(result.mode, 'symlink');
+    assert.equal(await fs.readFile(path.join(linkPath, 'SKILL.md'), 'utf8'), 'name: regression\n');
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});

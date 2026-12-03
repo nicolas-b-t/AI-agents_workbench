@@ -56,7 +56,7 @@ Then read [first-time setup](docs/onboarding-operator.md), [installing on your m
 | `my-knowledge/` | BYODB entry point for private catalogs (`catalog.example.json` tracked as a template). |
 | `sources/`, `overrides/` | Manual-pull quarantine for third-party repositories (`sources/` gitignored) and tracked Copy-Before-Modify overrides with `UPSTREAM.md`. |
 | `docs/`, `referencias/` | Architecture, setup, BYODB, and initiation guides plus the reference metadata index (`ORG-008`). |
-| `tests/` | Native `node --test` suite (35 tests across audit, compiler, KB, MCP, modules/config, portability, scaffold, sources, and wire). |
+| `tests/` | Native `node --test` suite (36 tests across audit, compiler, KB, MCP, modules/config, portability, scaffold, sources, and wire). |
 | `scripts/` | Auxiliary checks, including the public-tree guard that CI runs before the test suite. |
 
 ## CLI and npm scripts
