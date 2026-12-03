@@ -93,6 +93,7 @@ test('harness subset writes workspace.local.json and keeps the full tracked base
     assert.equal(result.applied, true);
     assert.deepEqual(result.harnesses, ['codex']);
     assert.equal(result.localConfig.written, true);
+    assert.equal(result.linkCli, null);
 
     const workspace = await readJson(path.join(dest, 'workspace.json'));
     assert.equal(workspace.harnesses.enabled.length, TARGET_HARNESSES.length);
@@ -253,6 +254,11 @@ test('CLI exposes install and returns a JSON plan', async () => {
     assert.equal(help.status, 0);
     assert.match(help.stdout, /node core\/cli\.mjs install/);
 
+    const packageInfo = await readJson(path.join(ROOT, 'package.json'));
+    const version = spawnSync(process.execPath, [CLI, '--version'], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(version.status, 0);
+    assert.equal(version.stdout.trim(), packageInfo.version);
+
     const result = spawnSync(
       process.execPath,
       [CLI, 'install', '--dest', dest, '--harnesses', 'codex', '--dry-run', '--json'],
@@ -265,6 +271,50 @@ test('CLI exposes install and returns a JSON plan', async () => {
     assert.equal(payload.plan.dest, path.resolve(dest));
   } finally {
     await cleanup(parent);
+  }
+});
+
+test('CLI resolves the template when run from another directory', async () => {
+  const cwd = await tempDir();
+  const dest = path.join(cwd, 'workspace');
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [CLI, 'install', '--dest', dest, '--harnesses', 'codex', '--dry-run', '--json'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(await fs.realpath(payload.source), await fs.realpath(ROOT));
+    assert.equal(payload.plan.dest, path.resolve(dest));
+    assert.equal(await exists(dest), false);
+  } finally {
+    await cleanup(cwd);
+  }
+});
+
+test('linkCli can expose the installed workspace as aiw', async () => {
+  const dest = await tempDir();
+  let linked = null;
+  try {
+    const result = await installWorkspace(ROOT, {
+      dest,
+      yes: true,
+      harnesses: ['codex'],
+      json: true,
+      verify: 'none',
+      linkCli: true,
+      linkCliRunner: async (plan) => {
+        linked = plan.dest;
+        return { ok: true, command: 'fake npm link', output: '' };
+      }
+    });
+    assert.equal(result.ok, true);
+    assert.equal(linked, path.resolve(dest));
+    assert.equal(result.linkCli.ok, true);
+    assert.equal(result.linkCli.command, 'fake npm link');
+  } finally {
+    await cleanup(dest);
   }
 });
 

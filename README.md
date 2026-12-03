@@ -12,6 +12,11 @@ Use this repository as a GitHub template, or clone it. From the checkout:
 node core/cli.mjs install --dest ../my-workbench
 ```
 
+The installer resolves the template from its own `core/cli.mjs`, so it also runs
+from any directory with an absolute path. The destination receives a
+self-contained copy. Accept the prompt to expose the installed workbench as
+global `aiw`, or pass `--link-cli`.
+
 The installer handles setup:
 
 - detects Node, Git, and installed harnesses;
@@ -37,7 +42,7 @@ Open the new workbench in your harness and ask it to read `AGENTS.md`. Start a p
 node core/cli.mjs scaffold --slug my-project --title "My Project"
 ```
 
-The CLI is also exposed as `aiw` when linked.
+The installer can link the installed workbench as global `aiw`; after that, `aiw` works from any directory.
 
 ## Included
 

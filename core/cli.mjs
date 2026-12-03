@@ -39,7 +39,8 @@ const BOOLEAN_FLAGS = new Set([
   'install-deps',
   'wire',
   'wire-copy',
-  'global-config'
+  'global-config',
+  'link-cli'
 ]);
 
 function parseFlags(argv) {
@@ -121,6 +122,9 @@ function printInstallSummary(result) {
   if (result.wire) {
     console.log(`  wire: ${result.wire.ok ? 'OK' : 'FAILED'}`);
   }
+  if (result.linkCli) {
+    console.log(`  aiw link: ${result.linkCli.ok ? 'OK' : 'FAILED'} (${result.linkCli.command})`);
+  }
   if (result.logs) {
     console.log(`  logs: ${result.logs.sourceLog} | ${result.logs.destLog}`);
   }
@@ -139,7 +143,8 @@ Create a fresh workspace:
   See docs/guides/installer.md for flags and safety rules.
 
 Usage:
-  node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]
+  node core/cli.mjs --version
+  node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--link-cli] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]
   node core/cli.mjs sync [--check] [--copy-links] [--config <path>]
   node core/cli.mjs modules list | enable <id> | disable <id> [--global | --local] [--config <path>] [--json]
   node core/cli.mjs config show | init [--global | --local] [--force] | path [--global | --local] [--config <path>] [--json]
@@ -155,6 +160,11 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
     printHelp();
+    return;
+  }
+
+  if (argv.includes('--version') || argv.includes('-v')) {
+    console.log(packageInfo.version);
     return;
   }
 
@@ -412,6 +422,7 @@ async function main() {
       wire: Boolean(flags.wire),
       wireCopy: Boolean(flags['wire-copy']),
       globalConfig: Boolean(flags['global-config']),
+      linkCli: flags['link-cli'] === true ? true : undefined,
       globalConfigPath,
       homeDir,
       yes: Boolean(flags.yes),

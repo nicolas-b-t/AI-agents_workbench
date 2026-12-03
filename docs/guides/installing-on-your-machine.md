@@ -78,7 +78,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
 `wire` refuses to overwrite unmanaged directories or redirected Codex skill roots without touching your files.
 
 ### Option C: Optional Global `aiw` Command
-[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. If you want `aiw` on your `PATH`, run `npm link` from the repository root (or invoke `node core/cli.mjs` directly without modifying global npm links).
+[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. The installer can link the **installed workspace** as `aiw`: accept the interactive prompt or pass `--link-cli`. It runs `npm link` in the destination, so `aiw` works from any directory and operates on that workbench. To do it manually, run `npm link` in the installed workspace, not the template. Invoke `node core/cli.mjs` directly if you do not want global npm links.
 
 ## Step 4: Optional Global & Machine-Local Configuration
 

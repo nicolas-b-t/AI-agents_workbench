@@ -75,6 +75,7 @@ export async function buildInstallPlan(sourceRoot, {
   wire = false,
   wireCopy = false,
   globalConfig = false,
+  linkCli = false,
   globalConfigPath,
   homeDir
 } = {}) {
@@ -161,6 +162,7 @@ export async function buildInstallPlan(sourceRoot, {
     wire: Boolean(wire),
     wireCopy: Boolean(wireCopy),
     globalConfig: Boolean(globalConfig),
+    linkCli: Boolean(linkCli),
     globalConfigPath,
     homeDir,
     sourceLog,

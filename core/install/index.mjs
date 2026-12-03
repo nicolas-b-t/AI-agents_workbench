@@ -7,6 +7,7 @@ import {
   applyWire,
   copyPayload,
   ensureGlobalConfig,
+  linkWorkspaceCli,
   previewWire,
   runSync,
   summarizeWire,
@@ -39,6 +40,7 @@ function summarizePlan(plan) {
     wire: plan.wire,
     wireCopy: plan.wireCopy,
     globalConfig: plan.globalConfig,
+    linkCli: plan.linkCli,
     warnings: plan.warnings
   };
 }
@@ -150,6 +152,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
         wire: Boolean(options.wire),
         wireCopy: Boolean(options.wireCopy),
         globalConfig: Boolean(options.globalConfig),
+        linkCli: options.linkCli === true,
         globalConfigPath: options.globalConfigPath,
         homeDir: options.homeDir
       });
@@ -173,8 +176,13 @@ export async function installWorkspace(sourceRoot, options = {}) {
   let doGlobal = Boolean(options.globalConfig);
   let doWire = Boolean(options.wire);
   let doWireCopy = Boolean(options.wireCopy);
+  let doLinkCli = options.linkCli === true;
   if (interactive) {
     ui.step(stepNumber++, totalSteps, 'Global options');
+    doLinkCli = await ui.confirm({
+      message: 'Make the installed workspace available as `aiw` globally?',
+      defaultValue: options.linkCli !== false
+    });
     doGlobal = await ui.confirm({
       message: 'Create the global config if it does not exist?',
       defaultValue: Boolean(options.globalConfig)
@@ -193,6 +201,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
   plan.globalConfig = doGlobal;
   plan.wire = doWire;
   plan.wireCopy = doWireCopy;
+  plan.linkCli = doLinkCli;
 
   if (interactive) {
     ui.step(stepNumber++, totalSteps, 'Review');
@@ -205,6 +214,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
       `Payload: ${plan.payloadTotal} files`,
       `Global config: ${doGlobal ? 'create if missing' : 'no'}`,
       `Wire: ${doWire ? (doWireCopy ? 'copy' : 'link') : 'no'}`,
+      `Global aiw link: ${doLinkCli ? 'yes (npm link)' : 'no'}`,
       `Verification: ${verifyMode === 'full' ? 'sync --check, audit --strict, tests' : verifyMode}`
     ]);
     const proceed = await ui.confirm({ message: 'Apply this installation?', defaultValue: true });
@@ -245,6 +255,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
   let verification;
   let globalResult = null;
   let wireResult = null;
+  let linkResult = null;
 
   try {
     copy = await copyPayload(plan);
@@ -299,6 +310,15 @@ export async function installWorkspace(sourceRoot, options = {}) {
         if (preview.ok === false) logger.warn('global wire conflicts prevented installation');
       }
     }
+
+    if (doLinkCli) {
+      linkResult = await (options.linkCliRunner ?? linkWorkspaceCli)(plan);
+      logger.info(`linkCli=${linkResult.ok ? 'ok' : 'failed'} command=${linkResult.command}`);
+      if (linkResult.output) logger.warn(linkResult.output);
+      if (!linkResult.ok) {
+        report.warnings.push(`Global aiw link failed: ${linkResult.output || linkResult.command}`);
+      }
+    }
   } catch (err) {
     logger.error(err instanceof Error ? err.message : String(err));
     await logger.flush();
@@ -306,7 +326,9 @@ export async function installWorkspace(sourceRoot, options = {}) {
   }
 
   const logs = await logger.flush();
-  const ok = Boolean(verification?.ok) && (wireResult ? wireResult.ok : true);
+  const ok = Boolean(verification?.ok)
+    && (wireResult ? wireResult.ok : true)
+    && (linkResult ? linkResult.ok : true);
 
   return {
     ...report,
@@ -332,6 +354,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
     verification,
     globalConfig: globalResult,
     wire: wireResult,
+    linkCli: linkResult,
     logs,
     warnings: [
       ...plan.warnings,

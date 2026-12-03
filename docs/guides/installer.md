@@ -26,13 +26,24 @@ From a clone of the template:
 node core/cli.mjs install --dest ../my-workspace
 ```
 
+The installer resolves the template from its own `core/cli.mjs`, so you can run
+it from any directory:
+
+```bash
+node /path/to/AI-agents_workbench/core/cli.mjs install --dest /path/to/my-workbench
+```
+
+The chosen destination receives a self-contained copy: public template files,
+`core/cli.mjs`, and `package.json`. The current directory only affects relative
+`--dest` paths.
+
 The interactive flow:
 
 1. Detect Node, Git, the package manager, and the six harnesses.
 2. Ask whether to install Git if it is missing.
 3. Select the harnesses.
 4. Choose the destination folder.
-5. Choose optional global configuration and global skill wiring.
+5. Choose optional global configuration, global skill wiring, and the global `aiw` link.
 6. Review the plan.
 7. Copy, synchronize, and verify.
 
@@ -43,6 +54,7 @@ node core/cli.mjs install \
   --dest ../my-workspace \
   --harnesses opencode,codex \
   --copy-links \
+  --link-cli \
   --yes
 ```
 
@@ -69,6 +81,7 @@ node core/cli.mjs install --dest ../my-workspace --harnesses codex --yes --json
 | `--wire` | After installation, preview and apply global skill wiring. |
 | `--wire-copy` | Use managed copies for `wire` instead of links. |
 | `--global-config` | Create `~/.ai-agents_workbench/config.json` if it does not exist. Existing files are never overwritten. |
+| `--link-cli` | Run `npm link` in the installed workspace so `aiw` works from any directory. Interactive mode prompts for this by default; `--yes` requires this flag. |
 | `--config <path>` | Alternate global config path. |
 | `--home <dir>` | Alternate home directory for detection, `wire`, and global config. |
 | `--install-deps` | Install missing Git with `winget` or `brew` without prompting. |

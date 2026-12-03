@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -79,6 +80,31 @@ export async function ensureGlobalConfig(plan) {
       reason: err instanceof Error ? err.message : String(err)
     };
   }
+}
+
+export async function linkWorkspaceCli(plan) {
+  const result = process.platform === 'win32'
+    ? spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'npm link'], {
+        cwd: plan.dest,
+        encoding: 'utf8',
+        timeout: 120000,
+        windowsHide: true
+      })
+    : spawnSync('npm', ['link'], {
+        cwd: plan.dest,
+        encoding: 'utf8',
+        timeout: 120000,
+        windowsHide: true
+      });
+  if (result.error) {
+    return { ok: false, command: 'npm link', output: result.error.message };
+  }
+  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim();
+  return {
+    ok: result.status === 0,
+    command: 'npm link',
+    output: output.slice(-2000)
+  };
 }
 
 export async function previewWire(plan) {
