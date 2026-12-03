@@ -338,6 +338,14 @@ function appendLog(level, message) {
   if (log.scrollHeight - log.scrollTop - log.clientHeight < 80) log.scrollTop = log.scrollHeight;
 }
 
+function replayEvents(events) {
+  for (const event of events ?? []) {
+    if (event.type === 'phase') setPhase(event.id, event.status);
+    else if (event.type === 'log') appendLog(event.level, event.message);
+    else if (event.type === 'check') state.events.push(event);
+  }
+}
+
 function connectEvents() {
   if (state.source) state.source.close();
   const source = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
@@ -412,7 +420,6 @@ function renderSuccess(result) {
   const path = document.createElement('code');
   path.className = 'path';
   path.textContent = result.dest;
-  card.append(pathLabel, path);
 
   const openButton = document.createElement('button');
   openButton.type = 'button';
@@ -425,7 +432,11 @@ function renderSuccess(result) {
       appendLog('error', error.message);
     }
   });
-  card.append(openButton);
+
+  const pathRow = document.createElement('div');
+  pathRow.className = 'path-row';
+  pathRow.append(path, openButton);
+  card.append(pathLabel, pathRow);
 
   if (result.verification?.checks?.length) {
     const title = document.createElement('p');
@@ -612,7 +623,12 @@ async function boot() {
     connectEvents();
   } else if (payload?.status === 'done' && payload.result) {
     showStep(4);
+    replayEvents(payload.events);
     renderSuccess(payload.result);
+  } else if (payload?.status === 'error' || payload?.status === 'cancelled') {
+    showStep(4);
+    replayEvents(payload.events);
+    renderFailure(payload.error || 'Installation cancelled. No file was removed.');
   }
 }
 

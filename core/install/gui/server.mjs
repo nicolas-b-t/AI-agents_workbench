@@ -330,12 +330,13 @@ export async function startGuiServer(options = {}) {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/result') {
-      if (!activeJob) return json(res, 200, { status: 'idle', result: null, error: null });
+      if (!activeJob) return json(res, 200, { status: 'idle', result: null, error: null, events: [] });
       return json(res, 200, {
         jobId: activeJob.id,
         status: activeJob.status,
         result: activeJob.result,
-        error: activeJob.error
+        error: activeJob.error,
+        events: activeJob.events.slice(-500)
       });
     }
 

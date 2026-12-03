@@ -114,6 +114,11 @@ test('GUI installs a workspace and reports progress events', async () => {
       const events = server.getJob()?.events ?? [];
       assert.equal(events.some((event) => event.type === 'phase' && event.id === 'copy'), true);
       assert.equal(events.some((event) => event.type === 'done'), true);
+
+      const replay = await fetch(url('/api/result')).then((response) => response.json());
+      assert.equal(replay.status, 'done');
+      assert.ok(replay.events.length > 0);
+      assert.equal(replay.events.some((event) => event.type === 'phase'), true);
     } finally {
       await fs.rm(temp, { recursive: true, force: true });
     }
