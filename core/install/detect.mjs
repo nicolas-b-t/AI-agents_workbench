@@ -149,6 +149,24 @@ export function detectAll({ homeDir = os.homedir() } = {}) {
   };
 }
 
+export function gitInstallCommand(packageManager) {
+  if (!packageManager) return null;
+  if (packageManager.id === 'winget') {
+    return {
+      file: 'winget',
+      args: [
+        'install',
+        '--id',
+        'Git.Git',
+        '-e',
+        '--accept-source-agreements',
+        '--accept-package-agreements'
+      ]
+    };
+  }
+  return { file: 'brew', args: ['install', 'git'] };
+}
+
 export async function installGit({ packageManager, dryRun = false, quiet = false } = {}) {
   if (!packageManager) {
     return {
@@ -158,22 +176,7 @@ export async function installGit({ packageManager, dryRun = false, quiet = false
     };
   }
 
-  const command = packageManager.id === 'winget'
-    ? {
-        file: 'winget',
-        args: [
-          'install',
-          '--id',
-          'Git.Git',
-          '-e',
-          '--accept-source-agreements',
-          '--accept-package-agreements'
-        ]
-      }
-    : {
-        file: 'brew',
-        args: ['install', 'git']
-      };
+  const command = gitInstallCommand(packageManager);
 
   if (dryRun) {
     return {

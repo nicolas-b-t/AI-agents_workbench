@@ -118,8 +118,13 @@ If the browser does not open, copy the URL from the terminal. If a port is
 busy, start again with `--port 0` or another free port. The folder dialog uses
 the operating-system dialog. When the dialog is not available, type the path.
 
-The visual installer never runs Git installation. When Git is missing, it shows
-the exact `winget` or `brew` command. Run that command in a terminal first.
+The **Environment** step shows the Git state. When Git is missing, the card
+shows the exact command and an **Install Git** button. The button runs the
+command with `winget` or `brew` and streams the output in the card. On Windows,
+`winget` can open a permission prompt; approve it to continue.
+
+The terminal flow installs Git only with `--install-deps`. The visual installer
+never installs a harness.
 
 ## Flags
 

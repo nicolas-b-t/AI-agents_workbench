@@ -125,6 +125,20 @@ test('GUI installs a workspace and reports progress events', async () => {
   });
 });
 
+test('GUI refuses to install Git when Git is already present', async (t) => {
+  await withServer(async ({ server, url }) => {
+    const state = await fetch(url('/api/state')).then((response) => response.json());
+    if (!state.git.installed) {
+      t.skip('Git is not installed on this machine');
+      return;
+    }
+    const response = await post(url('/api/install-git'), {}, server.token);
+    assert.equal(response.status, 409);
+    const body = await response.json();
+    assert.equal(body.code, 'GIT_PRESENT');
+  });
+});
+
 test('GUI refuses cancel without a job and closes on shutdown', async () => {
   await withServer(async ({ server, url }) => {
     const cancel = await post(url('/api/cancel'), {}, server.token);

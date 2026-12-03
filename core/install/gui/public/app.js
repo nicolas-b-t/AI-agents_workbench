@@ -15,6 +15,8 @@ const state = {
   step: 1,
   running: false,
   source: null,
+  gitSource: null,
+  gitNotice: null,
   events: []
 };
 
@@ -99,16 +101,51 @@ function renderEnvironment() {
   const gitDetail = data.git.installed
     ? data.git.commandPath
     : data.packageManager
-      ? `Install with: ${data.packageManager.id === 'winget'
-        ? 'winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements'
-        : 'brew install git'}`
+      ? 'Git is optional. Install it for version control.'
       : 'Install Git manually if you want version control.';
-  container.append(card({
+  const gitCard = card({
     title: 'Git',
     value: data.git.installed ? (data.git.version || 'installed') : 'Not found',
     detail: gitDetail,
     kind: data.git.installed ? 'ok' : ''
-  }));
+  });
+
+  if (!data.git.installed) {
+    if (data.gitInstallCommand) {
+      const command = document.createElement('code');
+      command.className = 'git-command';
+      command.textContent = data.gitInstallCommand;
+      gitCard.append(command);
+    }
+    if (data.gitInstallAvailable) {
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'install-git';
+      button.className = 'btn small';
+      button.textContent = 'Install Git';
+      button.addEventListener('click', () => installGit());
+      actions.append(button);
+      gitCard.append(actions);
+    }
+    const gitLog = document.createElement('pre');
+    gitLog.id = 'git-log';
+    gitLog.className = 'log mini';
+    gitLog.hidden = true;
+    gitLog.setAttribute('aria-live', 'polite');
+    gitCard.append(gitLog);
+  }
+
+  container.append(gitCard);
+
+  const banner = el('env-banner');
+  if (state.gitNotice) {
+    banner.hidden = false;
+    banner.textContent = state.gitNotice;
+  } else {
+    banner.hidden = true;
+  }
 
   container.append(card({
     title: 'System',
@@ -157,6 +194,88 @@ function renderEnvironment() {
   }
 
   el('to-configure').disabled = !data.node.ok;
+}
+
+function appendTo(pre, message, level) {
+  if (!pre) return;
+  const line = document.createElement('div');
+  if (level) line.className = level;
+  line.textContent = message;
+  pre.append(line);
+  pre.scrollTop = pre.scrollHeight;
+}
+
+async function refreshEnvironment() {
+  state.data = await api('/api/state');
+  const known = new Set(state.data.harnesses.map((harness) => harness.id));
+  state.options.harnesses = new Set([...state.options.harnesses].filter((id) => known.has(id)));
+  renderEnvironment();
+  applyOptionsToForm();
+}
+
+function attachGitEvents() {
+  if (state.gitSource) state.gitSource.close();
+  const source = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
+  state.gitSource = source;
+  const log = el('git-log');
+  if (log) log.hidden = false;
+  const button = el('install-git');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Installing Git…';
+  }
+
+  source.addEventListener('log', (event) => {
+    const data = JSON.parse(event.data);
+    appendTo(log, data.message);
+  });
+
+  const finish = async (ok, message) => {
+    source.close();
+    state.gitSource = null;
+    if (ok) {
+      state.gitNotice = 'Git installed. The environment is ready.';
+      await refreshEnvironment();
+      return;
+    }
+    appendTo(log, `error: ${message}`, 'error');
+    const current = el('install-git');
+    if (current) {
+      current.disabled = false;
+      current.textContent = 'Install Git';
+    }
+  };
+
+  source.addEventListener('done', () => finish(true));
+  source.addEventListener('failed', (event) => {
+    const data = JSON.parse(event.data);
+    finish(false, data.message || 'Git installation failed');
+  });
+  source.addEventListener('cancelled', () => finish(false, 'Git installation cancelled'));
+}
+
+async function installGit() {
+  const log = el('git-log');
+  const button = el('install-git');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Installing Git…';
+  }
+  if (log) {
+    log.hidden = false;
+    log.textContent = '';
+  }
+  try {
+    const response = await api('/api/install-git', { method: 'POST' });
+    appendTo(log, `running ${response.command}`);
+    attachGitEvents();
+  } catch (error) {
+    appendTo(log, `error: ${error.message}`, 'error');
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Install Git';
+    }
+  }
 }
 
 function readOptions() {
@@ -616,6 +735,21 @@ async function boot() {
   });
 
   const payload = await api('/api/result').catch(() => null);
+  if (payload?.kind === 'git') {
+    if (payload.status === 'running') {
+      attachGitEvents();
+    } else if (payload.status === 'done') {
+      state.gitNotice = 'Git installed. The environment is ready.';
+      await refreshEnvironment();
+    } else if (payload.status === 'error') {
+      const log = el('git-log');
+      if (log) {
+        log.hidden = false;
+        appendTo(log, payload.error || 'Git installation failed', 'error');
+      }
+    }
+    return;
+  }
   if (payload?.status === 'running') {
     showStep(4);
     el('cancel').hidden = false;

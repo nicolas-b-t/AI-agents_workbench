@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TARGET_HARNESSES } from '../../compiler/capabilities.mjs';
-import { detectAll, manualHarnessHint } from '../detect.mjs';
+import { detectAll, gitInstallCommand, manualHarnessHint } from '../detect.mjs';
 import { listPayloadFiles } from '../manifest.mjs';
 import { buildInstallPlan, defaultDestination } from '../plan.mjs';
 import { previewWire, summarizeWire } from '../apply.mjs';
@@ -140,6 +140,7 @@ async function detectState(sourceRoot, homeDir) {
     version = null;
   }
   const detected = detection.harnesses.filter((harness) => harness.detected).map((harness) => harness.id);
+  const gitSpec = detection.packageManager ? gitInstallCommand(detection.packageManager) : null;
   return {
     version,
     platform: process.platform,
@@ -148,6 +149,8 @@ async function detectState(sourceRoot, homeDir) {
     node: detection.node,
     git: detection.git,
     packageManager: detection.packageManager,
+    gitInstallCommand: gitSpec ? `${gitSpec.file} ${gitSpec.args.join(' ')}` : null,
+    gitInstallAvailable: Boolean(gitSpec) && !detection.git.installed,
     harnesses: detection.harnesses.map((harness) => ({
       ...harness,
       hint: manualHarnessHint(harness.id)
@@ -333,6 +336,7 @@ export async function startGuiServer(options = {}) {
       if (!activeJob) return json(res, 200, { status: 'idle', result: null, error: null, events: [] });
       return json(res, 200, {
         jobId: activeJob.id,
+        kind: activeJob.kind ?? 'install',
         status: activeJob.status,
         result: activeJob.result,
         error: activeJob.error,
@@ -464,6 +468,105 @@ export async function startGuiServer(options = {}) {
         } else {
           current.status = 'error';
           current.error = error instanceof Error ? error.message : String(error);
+          emit({ type: 'failed', message: current.error });
+        }
+      });
+
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/install-git') {
+      if (activeJob && activeJob.status === 'running') {
+        return json(res, 409, { ok: false, message: 'Another task is already running' });
+      }
+      const detection = await detectAll({ homeDir });
+      if (detection.git.installed) {
+        return json(res, 409, {
+          ok: false,
+          code: 'GIT_PRESENT',
+          message: 'Git is already installed. Refresh the page.'
+        });
+      }
+      if (!detection.packageManager) {
+        return json(res, 400, {
+          ok: false,
+          code: 'NO_PACKAGE_MANAGER',
+          message: 'No package manager found. Install Git manually and add it to PATH.'
+        });
+      }
+
+      const spec = gitInstallCommand(detection.packageManager);
+      const command = `${spec.file} ${spec.args.join(' ')}`;
+      const controller = new AbortController();
+      activeJob = {
+        id: randomBytes(6).toString('hex'),
+        kind: 'git',
+        status: 'running',
+        events: [],
+        result: null,
+        error: null,
+        controller,
+        startedAt: Date.now()
+      };
+      const current = activeJob;
+      json(res, 202, { ok: true, jobId: current.id, command });
+      emit({ type: 'log', level: 'info', message: `running ${command}` });
+
+      let child;
+      try {
+        child = spawn(spec.file, spec.args, { windowsHide: true });
+      } catch (error) {
+        current.status = 'error';
+        current.error = error.message;
+        emit({ type: 'failed', message: current.error });
+        return;
+      }
+
+      let tail = '';
+      const onData = (chunk) => {
+        const text = String(chunk);
+        tail = `${tail}${text}`.slice(-4000);
+        for (const line of text.split(/\r?\n/)) {
+          const value = line.trim();
+          if (value) emit({ type: 'log', level: 'info', message: value.slice(0, 500) });
+        }
+      };
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+
+      const onAbort = () => {
+        try {
+          child.kill();
+        } catch {
+          // The process may already be gone.
+        }
+      };
+      controller.signal.addEventListener('abort', onAbort);
+
+      child.on('error', (error) => {
+        controller.signal.removeEventListener('abort', onAbort);
+        if (current.status !== 'running') return;
+        current.status = 'error';
+        current.error = error.message;
+        emit({ type: 'failed', message: current.error });
+      });
+
+      child.on('close', async (code) => {
+        controller.signal.removeEventListener('abort', onAbort);
+        if (current.status !== 'running') return;
+        if (controller.signal.aborted) {
+          current.status = 'cancelled';
+          emit({ type: 'cancelled', message: 'Git installation cancelled' });
+          return;
+        }
+        const refreshed = await detectAll({ homeDir });
+        if (code === 0 && refreshed.git.installed) {
+          current.status = 'done';
+          current.result = { ok: true, git: refreshed.git, command };
+          emit({ type: 'done', ok: true, git: refreshed.git });
+        } else {
+          current.status = 'error';
+          current.error = tail.trim().split(/\r?\n/).slice(-3).join(' ') || `Command failed with exit code ${code}`;
           emit({ type: 'failed', message: current.error });
         }
       });
