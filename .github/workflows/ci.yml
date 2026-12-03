@@ -10,7 +10,9 @@ jobs:
   verify:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is an arm64 runner. Under capacity pressure GitHub
+        # cancels queued jobs before a runner is assigned, so use the x64 image.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
