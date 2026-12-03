@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "generated-manifest/2",
+  "excludedFromManifest": [
+    ".agents/skills",
+    "adapters/*/skills (symlink mounts)"
+  ],
+  "files": [
+    {
+      "path": "adapters/antigravity/.antigravity-plugin/plugin.json",
+      "bytes": 208
+    },
+    {
+      "path": "adapters/antigravity/agents/architecture-planner.md",
+      "bytes": 453
+    },
+    {
+      "path": "adapters/antigravity/agents/project-operator.md",
+      "bytes": 510
+    },
+    {
+      "path": "adapters/antigravity/agents/workspace-auditor.md",
+      "bytes": 565
+    },
+    {
+      "path": "adapters/antigravity/mcp_config.json",
+      "bytes": 643
+    },
+    {
+      "path": "adapters/antigravity/rules/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/chatgpt/.agents/plugins/marketplace.json",
+      "bytes": 210
+    },
+    {
+      "path": "adapters/chatgpt/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/chatgpt/mcp.json",
+      "bytes": 802
+    },
+    {
+      "path": "adapters/chatgpt/plugin.json",
+      "bytes": 337
+    },
+    {
+      "path": "adapters/claude-code/.claude-plugin/plugin.json",
+      "bytes": 258
+    },
+    {
+      "path": "adapters/claude-code/.mcp.json",
+      "bytes": 709
+    },
+    {
+      "path": "adapters/claude-code/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/claude-code/CLAUDE.md",
+      "bytes": 11
+    },
+    {
+      "path": "adapters/claude-code/agents/architecture-planner.md",
+      "bytes": 436
+    },
+    {
+      "path": "adapters/claude-code/agents/project-operator.md",
+      "bytes": 437
+    },
+    {
+      "path": "adapters/claude-code/agents/workspace-auditor.md",
+      "bytes": 551
+    },
+    {
+      "path": "adapters/codex/.codex/agents/architecture-planner.toml",
+      "bytes": 416
+    },
+    {
+      "path": "adapters/codex/.codex/agents/project-operator.toml",
+      "bytes": 417
+    },
+    {
+      "path": "adapters/codex/.codex/agents/workspace-auditor.toml",
+      "bytes": 545
+    },
+    {
+      "path": "adapters/codex/.codex/config.toml",
+      "bytes": 445
+    },
+    {
+      "path": "adapters/codex/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/dsh/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/dsh/cordis.patch.yml",
+      "bytes": 558
+    },
+    {
+      "path": "adapters/dsh/skills/external-repo-onboarding/SKILL.md",
+      "bytes": 938
+    },
+    {
+      "path": "adapters/dsh/skills/project-initiation/SKILL.md",
+      "bytes": 2186
+    },
+    {
+      "path": "adapters/dsh/skills/review-diff/SKILL.md",
+      "bytes": 901
+    },
+    {
+      "path": "adapters/dsh/skills/spec-driven-change/SKILL.md",
+      "bytes": 746
+    },
+    {
+      "path": "adapters/dsh/skills/workspace-bootstrap/SKILL.md",
+      "bytes": 627
+    },
+    {
+      "path": "adapters/opencode/.opencode/agents/architecture-planner.md",
+      "bytes": 379
+    },
+    {
+      "path": "adapters/opencode/.opencode/agents/project-operator.md",
+      "bytes": 406
+    },
+    {
+      "path": "adapters/opencode/.opencode/agents/workspace-auditor.md",
+      "bytes": 505
+    },
+    {
+      "path": "adapters/opencode/AGENTS.md",
+      "bytes": 1455
+    },
+    {
+      "path": "adapters/opencode/opencode.json",
+      "bytes": 1051
+    }
+  ]
+}

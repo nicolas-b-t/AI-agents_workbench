@@ -1,0 +1,37 @@
+{
+  "mcpServers": {
+    "repertory": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/repertory/server.mjs",
+        "--project-root",
+        "."
+      ],
+      "disabled": true,
+      "note": "Requires ChatGPT Desktop local executor"
+    },
+    "sec-scanner": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/sec-scanner/server.mjs",
+        "--project-root",
+        "."
+      ],
+      "disabled": true,
+      "note": "Requires ChatGPT Desktop local executor"
+    },
+    "workspace-ops": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/workspace-ops/server.mjs",
+        "--project-root",
+        "."
+      ],
+      "disabled": true,
+      "note": "Requires ChatGPT Desktop local executor"
+    }
+  }
+}

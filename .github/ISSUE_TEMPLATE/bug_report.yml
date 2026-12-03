@@ -1,0 +1,65 @@
+name: Bug report
+description: Report a reproducible problem with the CLI, compiler, MCP servers, or docs.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste secrets, private catalogs, or personal paths.
+        Use synthetic values in examples.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release or commit SHA where the problem occurs.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: "22.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact commands and the smallest input that shows the problem.
+      placeholder: |
+        1. Run `node core/cli.mjs ...`
+        2. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Paste the error output. Remove secrets and private paths first.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Logs, screenshots, or a link to a minimal reproduction.
+    validations:
+      required: false

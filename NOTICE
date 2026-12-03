@@ -1,0 +1,26 @@
+agent-workspace-arch
+Copyright 2026 The agent-workspace-arch authors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes third-party material. Each item remains under its own
+license, and the original copyright notices are preserved.
+
+Demonstration corpus (demo-kb/files/)
+--------------------------------------
+Ten public reference documents are bundled as a demonstration knowledge base.
+Their upstream sources and licenses are listed in demo-kb/NOTICE.md. The
+licenses are CC-BY-4.0, CC-BY-3.0, Apache-2.0, MIT, CC0-1.0, 0BSD, and US
+public domain. No ShareAlike or copyleft terms apply.
+
+Example overrides (overrides/)
+------------------------------
+- overrides/microsoft-apm/apm-usage: adapted from microsoft/apm, Apache-2.0.
+  Copyright (c) Microsoft Corporation. See the bundled license.txt, NOTICE.md,
+  and UPSTREAM.md in that directory.
+- overrides/rulesync/rulesync: adapted from dyoshikawa/rulesync, MIT.
+  Copyright (c) 2024 dyoshikawa. See the bundled license.txt and UPSTREAM.md in
+  that directory.
+
+The Apache-2.0 license does not grant trademark rights. Product names and
+project names belong to their respective owners.

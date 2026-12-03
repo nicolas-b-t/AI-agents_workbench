@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "repertory": {
+      "command": "node",
+      "args": [
+        "./mcp/repertory/server.mjs",
+        "--project-root",
+        "${PLUGIN_ROOT}/../.."
+      ],
+      "default_enabled": false
+    },
+    "sec-scanner": {
+      "command": "node",
+      "args": [
+        "./mcp/sec-scanner/server.mjs",
+        "--project-root",
+        "${PLUGIN_ROOT}/../.."
+      ],
+      "default_enabled": false
+    },
+    "workspace-ops": {
+      "command": "node",
+      "args": [
+        "./mcp/workspace-ops/server.mjs",
+        "--project-root",
+        "${PLUGIN_ROOT}/../.."
+      ],
+      "default_enabled": false
+    }
+  }
+}

@@ -1,0 +1,34 @@
+# First-Time Local Setup
+
+1. Open the folder whose `package.json` names `agent-workspace-arch`.
+2. Run `node --version`. If Node is missing or its major version is below 22, install or select Node.js 22 or later. Reopen the terminal and check the version again.
+3. Run this command from the project root:
+
+   ```bash
+   node core/cli.mjs sync
+   ```
+
+After a successful `sync`, the local skills appear in `.agents/skills/`. The command also generates the client configurations in `adapters/` and the XML maps in `maps/`. The setup uses Node and the bundled demo catalog. It requires no package installation or account setup. Use the [advanced setup guide](advanced-setup.md) for optional integration and the [harness guides](guides/harnesses/README.md) for client readiness.
+
+## Work With an Agent
+
+Open this folder in your agent and ask it for first-time local setup. If your client needs an explicit reference to the root instructions, use this prompt:
+
+> Read the `AGENTS.md` file in the project root. Guide me through first-time local setup of this workspace. Check the Node version and show me the setup command. Wait for my request before running it.
+
+The agent should distinguish workspace setup from creating a separate project. If you ask it to run setup, readiness depends on a successful `sync`.
+
+## Optional Demo
+
+Use the [public catalog exercise](../demo-kb/README.md) to find a reference by topic and read a bounded excerpt with the CLI.
+
+## If Setup Stops
+
+- If Node is unavailable, install or select Node 22 or later, reopen the terminal, then retry the version check.
+- If the CLI file is missing, open the project root and retry.
+- If `sync` fails, resolve the reported issue, then rerun it. See [advanced setup and maintenance](advanced-setup.md) for source diagnostics, local conflicts, and optional integrations.
+
+## Next Steps
+
+- Optionally initialize your global user config (`~/.agent-workspace-arch/config.json`) with `node core/cli.mjs config init --global` and inspect active modules with `node core/cli.mjs modules list`.
+- Browse the [Central Documentation Index](README.md) or the [educational guides](guides/README.md) for hands-on tutorials covering project scaffolding, CLI workflows, BYODB catalogs, MCP servers, third-party quarantine, and auditing.

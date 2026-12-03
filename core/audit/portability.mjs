@@ -1,0 +1,160 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { readJson, walkFiles } from '../lib/fs-utils.mjs';
+
+const TEXT_EXTENSIONS = new Set([
+  '.md', '.json', '.mjs', '.js', '.xml', '.yml', '.yaml', '.toml', '.sh', '.editorconfig', '.gitattributes', '.gitignore'
+]);
+
+const HARDCODED_OS_PATH_RE = /(?:[A-Za-z]:\\(?:Users|Program Files|Windows)\\|\/(?:Users|home)\/[A-Za-z0-9._-]+\/)/;
+const SYMLINK_MOUNT_PREFIXES = [
+  '.agents/skills',
+  'adapters/antigravity/skills',
+  'adapters/claude-code/skills',
+  'adapters/codex/skills',
+  'adapters/opencode/skills',
+  'adapters/chatgpt/skills'
+];
+
+function isTextCandidate(relPath) {
+  const base = path.basename(relPath);
+  const ext = path.extname(base).toLowerCase();
+  return TEXT_EXTENSIONS.has(ext) || base.startsWith('.');
+}
+
+async function existsExactCase(rootDir, relPath) {
+  const cleanRel = relPath.replace(/^\.\//, '');
+  const segments = cleanRel.split('/').filter(Boolean);
+  let current = rootDir;
+  for (const seg of segments) {
+    let entries;
+    try {
+      entries = await fs.readdir(current);
+    } catch {
+      return false;
+    }
+    if (!entries.includes(seg)) {
+      return false;
+    }
+    current = path.join(current, seg);
+  }
+  return true;
+}
+
+export async function runPortabilityAudit(projectRoot) {
+  const root = path.resolve(projectRoot);
+  const findings = [];
+  const ignoreDirs = new Set(['.git', 'node_modules', 'sources', 'my-knowledge', 'tmp']);
+  const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: true });
+
+  for (const item of walked) {
+    const rel = item.relPath;
+    if (
+      rel === 'workspace.local.json'
+      || rel === '.agents/runtime-config.json'
+      || rel.startsWith('.agents/local-mcp/')
+    ) {
+      continue;
+    }
+    const isExpectedMount = SYMLINK_MOUNT_PREFIXES.some((p) => rel === p || rel.startsWith(`${p}/`));
+    if (isExpectedMount) {
+      continue;
+    }
+
+    // PORT-002: zero tracked symlinks outside gitignored mount points
+    if (item.isSymlink) {
+      findings.push({
+        ruleId: 'PORT-002',
+        severity: 'error',
+        file: rel,
+        message: 'Unexpected symlink inside tracked directory'
+      });
+      continue;
+    }
+
+    if (!isTextCandidate(rel)) continue;
+
+    const rawBytes = await fs.readFile(item.absPath);
+    // Check UTF-8 BOM
+    if (rawBytes.length >= 3 && rawBytes[0] === 0xEF && rawBytes[1] === 0xBB && rawBytes[2] === 0xBF) {
+      findings.push({
+        ruleId: 'PORT-003',
+        severity: 'error',
+        file: rel,
+        message: 'UTF-8 BOM detected (strict LF without BOM required)'
+      });
+    }
+
+    const text = rawBytes.toString('utf8');
+    // PORT-003: strict LF
+    if (text.includes('\r')) {
+      findings.push({
+        ruleId: 'PORT-003',
+        severity: 'error',
+        file: rel,
+        message: 'CRLF or CR line ending detected (strict LF required)'
+      });
+    }
+
+    // PORT-003: executable shebang check for CLI and MCP servers
+    if ((rel === 'core/cli.mjs' || /^mcp\/[^/]+\/server\.mjs$/.test(rel)) && !text.startsWith('#!/usr/bin/env node\n')) {
+      findings.push({
+        ruleId: 'PORT-003',
+        severity: 'error',
+        file: rel,
+        message: 'Missing #!/usr/bin/env node LF shebang'
+      });
+    }
+
+    // PORT-001: zero hardcoded OS paths
+    if (!rel.startsWith('tests/') && HARDCODED_OS_PATH_RE.test(text)) {
+      findings.push({
+        ruleId: 'PORT-001',
+        severity: 'error',
+        file: rel,
+        message: 'Hardcoded OS-specific user/system path found'
+      });
+    }
+  }
+
+  // PORT-004: exact-case paths in demo-kb catalog and MCP server args
+  const demoCatalogPath = path.join(root, 'demo-kb', 'catalog.json');
+  try {
+    const demoCatalog = await readJson(demoCatalogPath);
+    for (const entry of demoCatalog.entries || []) {
+      const rel = `demo-kb/${entry.path.replace(/^\.\//, '')}`;
+      if (!(await existsExactCase(root, rel))) {
+        findings.push({
+          ruleId: 'PORT-004',
+          severity: 'error',
+          file: 'demo-kb/catalog.json',
+          message: `Case-sensitive path missing on disk: ${rel}`
+        });
+      }
+    }
+  } catch (err) {
+    findings.push({
+      ruleId: 'PORT-004',
+      severity: 'error',
+      file: 'demo-kb/catalog.json',
+      message: `Unable to read demo catalog: ${err.message}`
+    });
+  }
+
+  for (const srv of ['repertory', 'workspace-ops', 'sec-scanner']) {
+    const relScript = `mcp/${srv}/server.mjs`;
+    if (!(await existsExactCase(root, relScript))) {
+      findings.push({
+        ruleId: 'PORT-004',
+        severity: 'error',
+        file: `mcp/${srv}/mcp.json`,
+        message: `Exact-case MCP server script missing: ${relScript}`
+      });
+    }
+  }
+
+  return {
+    checkedFiles: walked.length,
+    findings
+  };
+}

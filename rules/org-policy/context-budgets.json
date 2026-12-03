@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "context-budgets/2",
+  "firstPartyAlwaysOnRuleCap": 49,
+  "rootAgentsMdMaxBytes": 1500,
+  "skillDescriptionMaxChars": 160,
+  "skillBodyMaxChars": 8000,
+  "largeCatalogReadGuardBytes": 30720,
+  "harnessPromptCapsBytes": {
+    "antigravity": 24000,
+    "claude-code": 32768,
+    "codex": 32768,
+    "opencode": 32768,
+    "dsh": 65536,
+    "chatgpt": 32768
+  },
+  "exemptDirectories": [
+    "sources",
+    "demo-kb",
+    "my-knowledge",
+    "adapters",
+    "tests"
+  ]
+}

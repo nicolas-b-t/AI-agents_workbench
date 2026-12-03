@@ -1,0 +1,14 @@
+{
+  "name": "sec-scanner",
+  "version": "1.0.0",
+  "description": "Local file inventory, secret detection (SEC-001..003), and static risk analysis (RISK-001..003).",
+  "transport": "stdio",
+  "default_enabled": false,
+  "command": "node",
+  "args": ["./mcp/sec-scanner/server.mjs", "--project-root", "${PROJECT_ROOT}"],
+  "tools": [
+    "sec_inventory_files",
+    "sec_scan_secrets",
+    "sec_scan_static_risks"
+  ]
+}

@@ -1,0 +1,63 @@
+# Agent Workspace Arch v5 — Architecture
+
+> Navigation: [Central documentation index](README.md) · [Modular architecture guide](guides/modular-architecture-and-config.md)
+
+**Agent Workspace Arch** is an installable environment that helps the agents of one operator find projects, reuse approved resources, and execute tasks with less exploration, rework, and context. The workspace organizes the rules, skills, profiles, tools, and references that clients load per task. The client, such as Codex or OpenCode, runs the agent.
+
+## From source to configuration
+
+| Component | Role |
+|---|---|
+| [`AGENTS.md`](../AGENTS.md), [`rules/`](../rules/), and [`workspace.json`](../workspace.json) | Shared rules, the `workspace/5` manifest, and the global model [`workspace.global.example.json`](../workspace.global.example.json) (`rules/org-policy/global-config.schema.json`). The compact `AGENTS.md` contains the entry instructions (Prompt 0), including the initiation interview and the PMBOK and ASD-STE100 baselines. |
+| [`skills/`](../skills/) and [`agents/`](../agents/) | Skills describe reusable procedures. Agent profiles describe roles such as auditor, architecture planner, and project operator. |
+| [`core/`](../core/) | CLI (`core/cli.mjs`), module registry (`core/modules/registry.mjs`), 3-tier configuration loader (`core/config/index.mjs`), and compiler in Node.js 22 or later without external dependencies. |
+| [`adapters/`](../adapters/) and [`maps/`](../maps/) | Generated configurations for six clients and three on-demand XML maps (`maps/workspace.xml` with `<modules>` listing the 9 modules, `mcp-servers.xml`, and `external-sources.xml`). |
+| [`mcp/`](../mcp/) | Three servers with eight tools. Each server runs in a local process and uses `stdio` to communicate with the client. Permission control depends on the execution environment. |
+| [`demo-kb/`](../demo-kb/README.md) and [`my-knowledge/`](../my-knowledge/README.md) | Public example catalog and optional entry point for private catalogs. Search uses metadata and opens limited excerpts of the indexed files. |
+| [`sources/`](../sources/) and [`overrides/`](../overrides/) | Manual entry of external sources and customized copies with provenance records. `sync` validates external skills before installing them. |
+| [`docs/`](README.md) and [`referencias/`](../referencias/indice-referencias.md) | Usage, setup, BYODB, and initiation documentation plus the metadata-only reference index (`ORG-008`). |
+
+For example, when starting a project, the client can use the initiation skill to record objective, deliverables, and constraints. With operator authorization, the CLI or the repertory MCP queries the catalog and opens the relevant excerpt.
+
+## Operation, reuse, and context
+
+- **Installation and continuity.** `sync` prepares the checkout for the enabled clients. `wire` is the option for global installation. Another session of the same operator uses the project's scope, status, and decision records to resume work. Preferences and access to private catalogs are local.
+- **Reuse and specialization.** When a task requires a specialized resource, consult the relevant map or catalog and use an approved skill, subagent, or tool. Create a skill or subagent only with explicit operator authorization. To synchronize a third-party resource that needs adaptation, work in an independent copy under `overrides/<repo>/<item>/` and record origin, revision, license, and changes in `UPSTREAM.md`. Original clones in `sources/` are read-only sources during local work. [Overrides guide](../overrides/README.md)
+- **Work standards.** The initiation skill applies PMBOK to the record of objective, deliverables, constraints, and acceptance criteria, according to the project profile. Instructions and specifications in technical English follow the ASD-STE100 clarity guidance. Detailed procedures live in the skills and references consulted when necessary. [Initiation template](iniciacao/plano-iniciacao.md) · [PMI](https://www.pmi.org/standards/pmbok) · [ASD-STE100](https://www.asd-ste100.org/)
+- **On-demand lookup.** Open the [workspace map](../maps/workspace.xml) when you need to locate a capability. With authorization to query the repertory, use metadata search with up to five results and open only the chosen excerpt. Reads default to 4,096 bytes with a 16,384-byte ceiling. For JSON or CSV catalogs above 30 KB, use catalog search. [BYODB guide](bring-your-own-database.md)
+
+## Modular architecture and configuration precedence
+
+The workspace organizes its capabilities into **9 modules** (`core/modules/registry.mjs`): `core-governance` (`required: true`) and 8 optional dependent modules (`skills`, `agents`, `mcp`, `kb`, `repositories`, `harnesses`, `auditing` under `ORG-010`, and `scaffolding`). The `node core/cli.mjs modules list|enable|disable` and `config show|init|path` subcommands manage modules and overrides across 3 tiers (`core/config/index.mjs`):
+
+1. **`workspace.json` (tracked):** Project baseline; drives the tracked generation of `adapters/` and `maps/` so `sync --check` and `DRIFT-001` never break because of local preferences.
+2. **Global user configuration:** `~/.agent-workspace-arch/config.json` (or `AWA_GLOBAL_CONFIG` / `--config <path>`), with the `global-config/1` schema (`rules/org-policy/global-config.schema.json`).
+3. **`workspace.local.json` (gitignored):** Overrides specific to the current checkout.
+
+## Compilation, isolation, and verification flow
+
+1. **Compilation (`sync`):** `core/compiler/` generates the six adapters in `adapters/` and the three maps in `maps/` from `workspace.json`, then applies the global and local layers to project mounts in `.agents/skills/` (respecting `include`/`exclude` and `harnesses`) without deleting personal skills.
+2. **Local and private isolation:** When global or local overrides exist, `sync` writes `.agents/runtime-config.json` (gitignored) and `.agents/local-mcp/` (when personal MCPs exist). `workspace.local.json`, `my-knowledge/files/`, and the contents of `sources/` remain outside versioned adapters and maps.
+3. **Full verification (`npm run check`).** Runs `audit --project . --strict` for rules, portability, generated-file drift, and context limits, followed by the native `node --test tests/*.test.mjs` suite. Run it once when full validation is authorized.
+
+## Optional integrations
+
+A command-and-control (C2) framework is one possible integration for workflows that need operational coordination. Such an integration would have its own configuration, outside the workspace's default installation.
+
+## References for evolution
+
+| Reference | Evaluated application |
+|---|---|
+| [Agent Skills](https://agentskills.io/specification#progressive-disclosure) | Use brief metadata for discovery and load instructions and supporting files on demand. |
+| [Claude Code subagents](https://code.claude.com/docs/en/sub-agents) | Use isolated context for a bounded task and bring only the necessary synthesis back to the main session. Measure subagent tokens too. |
+| [Vale](https://vale.sh/) | Evaluate mechanical prose checks when review finds recurring problems in English instructions. |
+| [Semgrep CE](https://docs.semgrep.dev/cli-reference) | Evaluate additional coverage when the existing scanner misses relevant classes in authorized code. |
+| [SQLite FTS5](https://www.sqlite.org/fts5.html) | Evaluate a local index if metadata search time or quality becomes a measured bottleneck. |
+
+The [SkillsBench](https://arxiv.org/abs/2602.12670v4) study observed a higher approval rate with curated skills in the evaluated tasks. A [context-file study](https://arxiv.org/abs/2602.11988) observed higher inference cost in the evaluated cases. For this workspace, context savings and total cost require local measurement.
+
+## Efficiency pilot
+
+The pilot is pending. Use a reference search in `demo-kb` and a read-only static review of a test diff with known findings. In the review, use the `sec-scanner` MCP and the `review-diff` skill to produce a synthesis with file, line, and finding.
+
+For each scenario, make three paired comparisons between the usual flow and the flow with the curated resource. Use the same model, client, task, and artifacts. Verify the expected reference and answer in the search. In the review, verify the expected findings and count false positives. Measure time, volume read in the main session, and total tokens, including subagent tokens. Savings are demonstrated when the median total tokens falls with equal or better quality. If the client does not report total tokens, record time and volume read as partial evidence.

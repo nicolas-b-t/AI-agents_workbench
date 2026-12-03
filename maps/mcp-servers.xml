@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mcp-servers-map schemaVersion="map/1" defaultEnabled="false">
+  <server name="repertory" origin="core" transport="stdio" defaultEnabled="false" spec="mcp/repertory/mcp.json">
+    <tool name="repertory_list_categories" />
+    <tool name="repertory_search" />
+    <tool name="repertory_read_excerpt" />
+  </server>
+  <server name="sec-scanner" origin="core" transport="stdio" defaultEnabled="false" spec="mcp/sec-scanner/mcp.json">
+    <tool name="sec_inventory_files" />
+    <tool name="sec_scan_secrets" />
+    <tool name="sec_scan_static_risks" />
+  </server>
+  <server name="workspace-ops" origin="core" transport="stdio" defaultEnabled="false" spec="mcp/workspace-ops/mcp.json">
+    <tool name="workspace_scaffold_project" />
+    <tool name="workspace_run_audit" />
+  </server>
+</mcp-servers-map>

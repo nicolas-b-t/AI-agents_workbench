@@ -1,0 +1,9 @@
+{
+  "name": "agent-workspace-arch",
+  "version": "5.0.3",
+  "description": "Portable agent workspace plugin for Antigravity",
+  "author": {
+    "name": "agent-workspace-arch"
+  },
+  "license": "Apache-2.0"
+}

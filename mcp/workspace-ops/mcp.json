@@ -1,0 +1,13 @@
+{
+  "name": "workspace-ops",
+  "version": "1.0.0",
+  "description": "Opt-in project scaffolding and manual-only workspace auditing.",
+  "transport": "stdio",
+  "default_enabled": false,
+  "command": "node",
+  "args": ["./mcp/workspace-ops/server.mjs", "--project-root", "${PROJECT_ROOT}"],
+  "tools": [
+    "workspace_scaffold_project",
+    "workspace_run_audit"
+  ]
+}

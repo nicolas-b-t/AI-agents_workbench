@@ -1,0 +1,109 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { ensureWithinRoot, exists, normalizeLF, writeJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export async function scaffoldProject(projectRoot, {
+  slug,
+  title,
+  profile = 'standard',
+  briefPath,
+  targetDir = 'tmp/projects'
+}) {
+  if (!slug || !SLUG_RE.test(slug) || slug.length > 64) {
+    throw new Error(`Invalid project slug "${slug}": must be lowercase ASCII kebab-case <= 64 chars`);
+  }
+  if (!title || String(title).trim().length === 0) {
+    throw new Error('Missing required project title');
+  }
+  if (!['light', 'standard', 'full'].includes(profile)) {
+    throw new Error(`Invalid profile "${profile}": expected light | standard | full`);
+  }
+
+  const root = path.resolve(projectRoot);
+  const parentAbs = ensureWithinRoot(root, targetDir);
+  const projectAbs = ensureWithinRoot(root, path.join(parentAbs, slug));
+
+  if (await exists(projectAbs)) {
+    throw new Error(`Target project directory already exists: ${path.relative(root, projectAbs)}`);
+  }
+
+  let interview = `## Interview Checklist
+- [ ] Primary objective and success criteria
+- [ ] Deliverables and target audience
+- [ ] Technical stack & environment constraints
+- [ ] Operator confirmation for \`mcp/repertory\` domain lookup`;
+  if (briefPath !== undefined) {
+    if (typeof briefPath !== 'string' || !briefPath.trim()) {
+      throw new Error('Expected a path to the Markdown briefing');
+    }
+    const briefFile = ensureWithinRoot(root, briefPath);
+    if (!(await fs.stat(briefFile)).isFile()) {
+      throw new Error('The briefing path must refer to a file');
+    }
+    const brief = normalizeLF(new TextDecoder('utf-8', { fatal: true }).decode(await fs.readFile(briefFile))).trim();
+    if (!brief) throw new Error('The briefing file is empty');
+    interview = `## Confirmed Interview\n\n${brief}`;
+  }
+
+  const agentsMd = `# ${title} (${slug})
+
+## Initiation & Baseline Standards (Prompt 0)
+- Read the initiation plan before work. Complete the operator interview if the plan does not record it.
+- Ask the operator before querying \`mcp/repertory\` or \`kb search\` for additional domain standards.
+- Apply PMBOK initiation governance and ASD-STE100 clear technical English across all project docs.
+
+## Zero Token-Waste Rule
+- Run audits only when explicitly requested by the operator or at project initiation.
+- Never read raw catalog files > 30 KB with \`read_file\`; query via \`mcp/repertory\`.
+`;
+
+  await writeTextLF(path.join(projectAbs, 'AGENTS.md'), agentsMd);
+  await writeTextLF(path.join(projectAbs, 'CLAUDE.md'), '@AGENTS.md\n');
+  await writeTextLF(path.join(projectAbs, 'README.md'), `# ${title}\n\nScaffolded with \`agent-workspace-arch\` (\`${profile}\` profile).\n`);
+
+  await writeJsonLF(path.join(projectAbs, 'workspace.json'), {
+    schemaVersion: 'workspace/5',
+    name: slug,
+    profile,
+    baselineStandards: ['STD-PMBOK', 'STD-ASD-STE100'],
+    auditing: {
+      automaticRoutineAudits: false,
+      perRepertoryRules: false,
+      repertoryHashing: false,
+      repertoryVisualVerification: false
+    }
+  });
+
+  await writeTextLF(path.join(projectAbs, 'docs', 'iniciacao', 'plano-iniciacao.md'), `# Initiation Plan — ${title}
+
+- **Profile:** ${profile}
+- **Non-variable baselines:** PMBOK Initiation Structure, ASD-STE100 Technical Clarity
+
+${interview}
+`);
+
+  await writeTextLF(path.join(projectAbs, 'referencias', 'indice-referencias.md'), `# Reference Index — ${title}
+
+| ID | Standard | Scope |
+|---|---|---|
+| \`STD-PMBOK\` | PMBOK Project Initiation | All projects (Prompt 0) |
+| \`STD-ASD-STE100\` | ASD-STE100 Clarity | All projects (Prompt 0) |
+`);
+
+  return {
+    created: true,
+    slug,
+    profile,
+    path: path.relative(root, projectAbs).replace(/\\/g, '/'),
+    files: [
+      'AGENTS.md',
+      'CLAUDE.md',
+      'README.md',
+      'workspace.json',
+      'docs/iniciacao/plano-iniciacao.md',
+      'referencias/indice-referencias.md'
+    ]
+  };
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "./rules/org-policy/global-config.schema.json",
+  "schemaVersion": "global-config/1",
+  "modules": {
+    "core-governance": {
+      "enabled": true
+    },
+    "skills": {
+      "enabled": true
+    },
+    "agents": {
+      "enabled": true
+    },
+    "mcp": {
+      "enabled": true
+    },
+    "kb": {
+      "enabled": true
+    },
+    "repositories": {
+      "enabled": true
+    },
+    "harnesses": {
+      "enabled": true
+    },
+    "auditing": {
+      "enabled": true
+    },
+    "scaffolding": {
+      "enabled": true
+    }
+  },
+  "harnesses": {},
+  "kb": {
+    "extraCatalogs": []
+  },
+  "mcp": {
+    "servers": []
+  }
+}

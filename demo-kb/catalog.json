@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "kb-catalog/1",
+  "name": "agent-workspace-arch-demo-kb",
+  "description": "10 public technical references for catalog search and excerpt exercises, with English metadata and Portuguese search terms.",
+  "rootDir": "./files",
+  "entries": [
+    {
+      "id": "DEMO-001",
+      "title": "Agent Skills Specification",
+      "category": "agents-and-skills",
+      "license": "CC-BY-4.0",
+      "tags": ["skills", "frontmatter", "specification", "agents", "agentes", "habilidades"],
+      "bytes": 7166,
+      "summary": "Canonical SKILL.md frontmatter format, progressive disclosure limits, and directory structure for portable agent skills.",
+      "path": "./files/agent-skills-specification.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/agentskills/agentskills/main/docs/specification.mdx"
+    },
+    {
+      "id": "DEMO-002",
+      "title": "Model Context Protocol (MCP) Architecture",
+      "category": "protocols",
+      "license": "Apache-2.0",
+      "tags": ["mcp", "stdio", "json-rpc", "architecture", "isolation", "protocolo", "isolamento"],
+      "bytes": 5747,
+      "summary": "Core MCP host-client-server architecture, JSON-RPC 2.0 lifecycle, stdio transport, capabilities, and security boundaries.",
+      "path": "./files/mcp-architecture-specification.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/docs/specification/2025-11-25/architecture/index.mdx"
+    },
+    {
+      "id": "DEMO-003",
+      "title": "MADR Architectural Decision Record Template 4.0.0",
+      "category": "architecture-governance",
+      "license": "MIT / CC0-1.0",
+      "tags": ["adr", "madr", "architecture", "decisions", "template", "decisao arquitetural"],
+      "bytes": 3316,
+      "summary": "Markdown Architectural Decision Records template capturing context, considered options, decision outcome, and consequences.",
+      "path": "./files/madr-adr-template-4.0.0.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/adr/madr/4.0.0/template/adr-template.md"
+    },
+    {
+      "id": "DEMO-004",
+      "title": "Semantic Versioning 2.0.0",
+      "category": "release-engineering",
+      "license": "CC-BY-3.0",
+      "tags": ["semver", "versioning", "contracts", "api", "versionamento semantico"],
+      "bytes": 17474,
+      "summary": "MAJOR.MINOR.PATCH compatibility contract specification for libraries, schemas, and CLI interfaces.",
+      "path": "./files/semantic-versioning-2.0.0.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/semver/semver/master/semver.md"
+    },
+    {
+      "id": "DEMO-005",
+      "title": "NIST SP 800-218 SSDF v1.1 OSCAL Catalog",
+      "category": "security-standards",
+      "license": "US Public Domain / CC0-1.0",
+      "tags": ["nist", "ssdf", "security", "sdlc", "oscal", "large-catalog", "desenvolvimento seguro", "seguranca de software"],
+      "bytes": 253884,
+      "summary": "Secure Software Development Framework (SSDF) practices for preparing organizations, protecting software, producing well-secured releases, and responding to vulnerabilities.",
+      "path": "./files/nist-sp-800-218-ssdf-1.1-catalog.json",
+      "upstreamUrl": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-218/ver1/json/NIST_SP800-218_ver1_catalog.json"
+    },
+    {
+      "id": "DEMO-006",
+      "title": "Conventional Commits 1.0.0",
+      "category": "release-engineering",
+      "license": "CC-BY-3.0",
+      "tags": ["git", "commits", "changelog", "semver", "mensagens de commit", "historico de alteracoes"],
+      "bytes": 10374,
+      "summary": "Structured commit message specification enabling automated changelogs and explicit breaking-change signaling.",
+      "path": "./files/conventional-commits-1.0.0.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/conventional-commits/conventionalcommits.org/master/content/v1.0.0/index.md"
+    },
+    {
+      "id": "DEMO-007",
+      "title": "The Good Docs Project Style Guide Framework",
+      "category": "documentation",
+      "license": "0BSD",
+      "tags": ["docs", "style-guide", "technical-writing", "clarity", "guia de estilo", "redacao tecnica"],
+      "bytes": 9500,
+      "summary": "Open technical documentation framework covering voice, structure, terminology consistency, and maintainable templates.",
+      "path": "./files/good-docs-style-guide-framework.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/thegooddocsproject/templates/dev/style-guide/about-style-guide.md"
+    },
+    {
+      "id": "DEMO-008",
+      "title": "NIST Cybersecurity Framework (CSF) 2.0 Core OSCAL Catalog",
+      "category": "security-standards",
+      "license": "US Public Domain / CC0-1.0",
+      "tags": ["nist", "csf", "cybersecurity", "govern", "protect", "large-catalog", "ciberseguranca"],
+      "bytes": 341930,
+      "summary": "NIST CSF 2.0 functions (Govern, Identify, Protect, Detect, Respond, Recover) and subcategories in OSCAL JSON format.",
+      "path": "./files/nist-csf-2.0-core-catalog.json",
+      "upstreamUrl": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/CSF/v2.0/json/NIST_CSF_v2.0_catalog.json"
+    },
+    {
+      "id": "DEMO-009",
+      "title": "Google Engineering Practices: What to Look For in a Code Review",
+      "category": "code-review",
+      "license": "CC-BY-3.0",
+      "tags": ["code-review", "design", "complexity", "tests", "naming", "revisao de codigo", "qualidade de codigo"],
+      "bytes": 11330,
+      "summary": "Practical code review criteria covering design, functionality, complexity, tests, naming, comments, and style consistency.",
+      "path": "./files/google-code-review-looking-for.md",
+      "upstreamUrl": "https://raw.githubusercontent.com/google/eng-practices/master/review/reviewer/looking-for.md"
+    },
+    {
+      "id": "DEMO-010",
+      "title": "NIST AI Risk Management Framework (AI RMF) 1.0 Playbook",
+      "category": "ai-governance",
+      "license": "US Public Domain",
+      "tags": ["nist", "ai-rmf", "risk", "governance", "trustworthy-ai", "large-catalog", "governanca de ia", "gestao de riscos"],
+      "bytes": 413721,
+      "summary": "NIST AI RMF 1.0 Govern, Map, Measure, and Manage actions and guidance in structured JSON.",
+      "path": "./files/nist-ai-rmf-1.0-playbook.json",
+      "upstreamUrl": "https://airc.nist.gov/docs/playbook.json"
+    }
+  ]
+}

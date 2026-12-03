@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "org-rules/2",
+  "rules": [
+    {
+      "id": "ORG-001",
+      "title": "Top-level domain separation",
+      "severity": "error",
+      "description": "Separate core runtime, skills, agents, rules, mcp, maps, kb, sources, and adapters cleanly."
+    },
+    {
+      "id": "ORG-002",
+      "title": "Maximum directory depth <= 4",
+      "severity": "error",
+      "maxDepth": 4,
+      "description": "No directory inside the repository may exceed 4 levels of depth from the project root."
+    },
+    {
+      "id": "ORG-003",
+      "title": "Single active entrypoint per domain",
+      "severity": "error",
+      "description": "Use core/cli.mjs as the single CLI entrypoint; each MCP server uses server.mjs."
+    },
+    {
+      "id": "ORG-004",
+      "title": "ASCII kebab-case naming <= 80 chars",
+      "severity": "error",
+      "maxLength": 80,
+      "description": "Use lowercase ASCII kebab-case filenames <= 80 chars unless explicitly mandated by harness/ecosystem."
+    },
+    {
+      "id": "ORG-005",
+      "title": "Zero unrequested duplication",
+      "severity": "error",
+      "description": "Avoid duplicate rule files, duplicate skills, or unlinked generated clones."
+    },
+    {
+      "id": "ORG-006",
+      "title": "Initiation plan on Trilha Completa",
+      "severity": "warn",
+      "description": "Substantial projects maintain docs/iniciacao/plano-iniciacao.md."
+    },
+    {
+      "id": "ORG-007",
+      "title": "Separate public demo corpus from user KB",
+      "severity": "error",
+      "description": "Keep demo-kb/ tracked and my-knowledge/ gitignored with zero copy of private catalogs."
+    },
+    {
+      "id": "ORG-008",
+      "title": "Reference index without private copy",
+      "severity": "warn",
+      "description": "Document external or private references via IDs and metadata in referencias/indice-referencias.md."
+    },
+    {
+      "id": "ORG-009",
+      "title": "Portability and zero hardcoded OS paths",
+      "severity": "error",
+      "description": "Tracked files must never contain host-specific absolute OS paths."
+    },
+    {
+      "id": "ORG-010",
+      "title": "Manual opt-in auditing only",
+      "severity": "error",
+      "description": "Audits run only on explicit operator request or new-project initiation; zero automatic background audits."
+    },
+    {
+      "id": "ORG-011",
+      "title": "Strict LF line endings",
+      "severity": "error",
+      "description": "All tracked text files use LF without UTF-8 BOM."
+    },
+    {
+      "id": "ORG-012",
+      "title": "Isolated stdio MCP servers",
+      "severity": "error",
+      "description": "All MCP servers default to disabled, require explicit project root, and terminate cleanly on stdin EOF/signals."
+    },
+    {
+      "id": "ORG-013",
+      "title": "Manual third-party quarantine",
+      "severity": "error",
+      "description": "Third-party sources are pulled manually into sources/ and fail closed on core name collisions."
+    },
+    {
+      "id": "ORG-014",
+      "title": "Bounded first-party context budgets",
+      "severity": "error",
+      "description": "Keep first-party always-on rules below 50 and root AGENTS.md under 1500 bytes."
+    },
+    {
+      "id": "ORG-015",
+      "title": "Project registry consistency",
+      "severity": "warn",
+      "description": "Keep workspace project catalog up to date when projects are created or modified."
+    },
+    {
+      "id": "ORG-016",
+      "title": "Third-party copy-before-modify",
+      "severity": "error",
+      "description": "Never mutate or truncate upstream sources in place; write compatibility copies under overrides/ with UPSTREAM.md."
+    }
+  ]
+}

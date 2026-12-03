@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "repertory": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/repertory/server.mjs",
+        "--project-root",
+        "${CLAUDE_PLUGIN_ROOT}/../.."
+      ],
+      "disabled": true
+    },
+    "sec-scanner": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/sec-scanner/server.mjs",
+        "--project-root",
+        "${CLAUDE_PLUGIN_ROOT}/../.."
+      ],
+      "disabled": true
+    },
+    "workspace-ops": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/workspace-ops/server.mjs",
+        "--project-root",
+        "${CLAUDE_PLUGIN_ROOT}/../.."
+      ],
+      "disabled": true
+    }
+  }
+}

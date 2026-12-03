@@ -1,0 +1,14 @@
+{
+  "name": "repertory",
+  "version": "1.0.0",
+  "description": "Indexed knowledge base search and bounded excerpt reader (demo-kb + gitignored my-knowledge).",
+  "transport": "stdio",
+  "default_enabled": false,
+  "command": "node",
+  "args": ["./mcp/repertory/server.mjs", "--project-root", "${PROJECT_ROOT}"],
+  "tools": [
+    "repertory_list_categories",
+    "repertory_search",
+    "repertory_read_excerpt"
+  ]
+}

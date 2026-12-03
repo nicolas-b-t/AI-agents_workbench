@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "kb-catalog/1",
+  "name": "my-knowledge-example",
+  "description": "Copy to my-knowledge/catalog.json to index local files. Resolve entry paths from the catalog directory.",
+  "entries": [
+    {
+      "id": "USER-001",
+      "title": "Example Architecture Standard",
+      "category": "architecture",
+      "tags": ["example", "architecture", "governance"],
+      "summary": "Replace this example with a searchable summary of the local reference file.",
+      "path": "./files/example-standard.md"
+    }
+  ]
+}

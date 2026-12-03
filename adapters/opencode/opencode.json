@@ -1,0 +1,49 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md"
+  ],
+  "mcp": {
+    "servers": {
+      "repertory": {
+        "type": "local",
+        "command": [
+          "node",
+          "./mcp/repertory/server.mjs",
+          "--project-root",
+          "."
+        ],
+        "disabled": true,
+        "environment": {
+          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+        }
+      },
+      "sec-scanner": {
+        "type": "local",
+        "command": [
+          "node",
+          "./mcp/sec-scanner/server.mjs",
+          "--project-root",
+          "."
+        ],
+        "disabled": true,
+        "environment": {
+          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+        }
+      },
+      "workspace-ops": {
+        "type": "local",
+        "command": [
+          "node",
+          "./mcp/workspace-ops/server.mjs",
+          "--project-root",
+          "."
+        ],
+        "disabled": true,
+        "environment": {
+          "AWA_PROJECT_ROOT": "{env:AWA_PROJECT_ROOT}"
+        }
+      }
+    }
+  }
+}
