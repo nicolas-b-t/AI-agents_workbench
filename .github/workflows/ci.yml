@@ -9,6 +9,7 @@ on:
 jobs:
   verify:
     strategy:
+      fail-fast: false
       matrix:
         # macos-latest is an arm64 runner. Under capacity pressure GitHub
         # cancels queued jobs before a runner is assigned, so use the x64 image.
@@ -24,4 +25,15 @@ jobs:
       - name: Run strict audit and tests
         run: npm run check
       - name: Smoke install
-        run: node core/cli.mjs install --dest ../awa-install-smoke --harnesses codex --yes
+        shell: bash
+        run: |
+          set +e
+          node core/cli.mjs install --dest ../awa-install-smoke --harnesses codex --yes > ../awa-install-smoke.log 2>&1
+          status=$?
+          cat ../awa-install-smoke.log
+          if [ "$status" -ne 0 ]; then
+            tail -n 20 ../awa-install-smoke.log | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=Smoke install::$line"
+            done
+          fi
+          exit "$status"
