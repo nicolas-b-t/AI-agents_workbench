@@ -281,7 +281,7 @@ test(
       assert.equal(result.verification.ok, true);
       assert.ok(result.verification.checks.some((check) => check.name === 'sync --check reports zero drift'));
       assert.ok(result.verification.checks.some((check) => check.name === 'audit --strict passes'));
-      const tests = result.verification.checks.find((check) => check.name === 'node --test tests/ passes');
+      const tests = result.verification.checks.find((check) => check.name === 'node --test tests/*.test.mjs passes');
       assert.ok(tests?.ok, tests?.detail);
     } finally {
       await cleanup(dest);

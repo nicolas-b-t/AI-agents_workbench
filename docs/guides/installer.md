@@ -148,7 +148,7 @@ After `sync`, the installer runs:
 1. `sync --check` for zero drift.
 2. `node core/cli.mjs audit --project <dest> --strict` for portability, organization,
    context budgets, and drift.
-3. `node --test tests/` for the native test suite.
+3. `node --test tests/*.test.mjs` for the native test suite.
 
 If verification fails, the installed workspace remains in place for inspection.
 The installer exits with code `1` and reports the failed checks.

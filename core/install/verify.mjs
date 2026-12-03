@@ -20,8 +20,16 @@ function summarizeFindings(findings, limit = 5) {
     .join('; ');
 }
 
-function runTests(destination) {
-  const result = spawnSync(process.execPath, ['--test', 'tests/'], {
+async function runTests(destination) {
+  const testsDir = path.join(destination, 'tests');
+  const testFiles = (await fs.readdir(testsDir))
+    .filter((name) => name.endsWith('.test.mjs'))
+    .sort()
+    .map((name) => path.join('tests', name));
+  if (testFiles.length === 0) {
+    return { ok: false, status: null, detail: 'No tests/*.test.mjs files found' };
+  }
+  const result = spawnSync(process.execPath, ['--test', ...testFiles], {
     cwd: destination,
     encoding: 'utf8',
     timeout: 900000,
@@ -203,8 +211,8 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
 
   let tests = null;
   if (mode === 'full') {
-    tests = runTests(plan.dest);
-    add('node --test tests/ passes', tests.ok, tests.detail);
+    tests = await runTests(plan.dest);
+    add('node --test tests/*.test.mjs passes', tests.ok, tests.detail);
   }
 
   return {
