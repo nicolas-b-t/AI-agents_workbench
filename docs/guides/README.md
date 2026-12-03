@@ -4,7 +4,7 @@ These guides explain how to install, operate, customize, and verify `agent-works
 
 ## 10-minute quick path
 
-1. Complete [first-time local setup](../onboarding-operator.md) (`node --version` >= 22, then `node core/cli.mjs sync`).
+1. Complete [first-time local setup](../onboarding-operator.md) (`node --version` >= 22, then `node core/cli.mjs sync`). To create a new workspace from a template checkout, use [`node core/cli.mjs install`](installer.md) instead.
 2. Review [`installing-on-your-machine.md`](installing-on-your-machine.md) and configure your client under [`harnesses/README.md`](harnesses/README.md).
 3. Follow the hands-on walkthrough in [`getting-started.md`](getting-started.md) and practice catalog queries in the [demo knowledge base lab](../../demo-kb/README.md).
 
@@ -12,6 +12,7 @@ These guides explain how to install, operate, customize, and verify `agent-works
 
 | Guide | Topics covered |
 |---|---|
+| [`installer.md`](installer.md) | Guided fresh-workspace installation: detection, harness selection, destination rules, public payload exclusions, `workspace.local.json` overrides, full verification, and global actions. |
 | [`installing-on-your-machine.md`](installing-on-your-machine.md) | Prerequisites, local `sync`, per-workspace vs. global `wire` installs, 3-tier global/local configuration, optional `awa` binary, updating, and uninstalling cleanly. |
 | [`modular-architecture-and-config.md`](modular-architecture-and-config.md) | The 9 workspace modules (`core-governance` + 8 optional), 3-tier config precedence (`workspace.json` < global < `workspace.local.json`), `modules`/`config` CLI, and recipes. |
 | [`harnesses/README.md`](harnesses/README.md) | Step-by-step client setup guides for [Antigravity](harnesses/antigravity.md), [Claude Code](harnesses/claude-code.md), [Codex](harnesses/codex.md), [OpenCode V2](harnesses/opencode.md), [DeepSeek Harness (`dsh`)](harnesses/dsh.md), and [ChatGPT Desktop](harnesses/chatgpt.md). |

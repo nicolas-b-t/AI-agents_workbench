@@ -8,6 +8,7 @@ Start with [`guides/README.md`](guides/README.md) for the 10-minute quick path a
 
 | Guide | Topics covered |
 |---|---|
+| [`guides/installer.md`](guides/installer.md) | Guided fresh-workspace installation: detection, harness selection, destination rules, public payload exclusions, local overrides, full verification, and global actions. |
 | [`guides/installing-on-your-machine.md`](guides/installing-on-your-machine.md) | Prerequisites, local `sync`, per-workspace vs. global `wire`, 3-tier config, and clean uninstall. |
 | [`guides/getting-started.md`](guides/getting-started.md) | End-to-end walkthrough: `sync`, `demo-kb`, scaffolding, opt-in audit, and Prompt 0. |
 | [`guides/cli-and-workflows.md`](guides/cli-and-workflows.md) | Complete CLI commands, `package.json` scripts, and operator workflows. |

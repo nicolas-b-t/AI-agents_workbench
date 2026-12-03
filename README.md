@@ -6,6 +6,18 @@ Use this repository as a GitHub template, then adapt the rules, skills, and cata
 
 ## Use this template
 
+**Guided option.** From a template checkout, create a separate workspace and let
+the installer detect your tools, copy only public files, and verify the result:
+
+```bash
+node core/cli.mjs install --dest ../my-workspace
+```
+
+See the [installer guide](docs/guides/installer.md) for flags, selection rules,
+and global options.
+
+**Manual option.**
+
 1. Click **Use this template → Create a new repository** (or clone this repository).
 2. Rename the workspace in `package.json` (`name`) and `workspace.json` (`name`).
 3. Replace the sample rules in `rules/user-global.md` and the core skills in `skills/` with your own.

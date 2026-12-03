@@ -6,6 +6,7 @@ All workspace operations run through a single CLI entrypoint: `core/cli.mjs` (al
 
 | Command & Flags | Behavior |
 |---|---|
+| `node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]` | Creates a fresh workspace from the public template. Detects tools and harnesses, writes a gitignored `workspace.local.json` for a harness subset, runs `sync`, and verifies with `sync --check`, strict audit, and native tests. Global config and `wire` are opt-in. |
 | `node core/cli.mjs sync [--check] [--copy-links] [--config <path>] [--json]` | Scans external sources, compiles `adapters/` and `maps/`, projects skills into `.agents/skills/` and enabled harnesses, and writes `.agents/runtime-config.json` (plus `.agents/local-mcp/`) when user overrides exist. `--check` verifies zero drift against tracked `workspace.json` without writing. |
 | `node core/cli.mjs modules list [--config <path>] [--json]` | Lists all 9 modules (`core-governance` + 8 optional), their `enabled` status, `required` flag, and effective config source (`default`, `workspace`, `global`, or `local`). |
 | `node core/cli.mjs modules enable <id> [--global \| --local] [--config <path>] [--json]` | Enables an optional module in global (`~/.agent-workspace-arch/config.json`) or local (`workspace.local.json`) config. Defaults to `--global`. |
@@ -26,6 +27,7 @@ All workspace operations run through a single CLI entrypoint: `core/cli.mjs` (al
 
 | Script | Equivalent Command |
 |---|---|
+| `npm run install:workspace` | `node ./core/cli.mjs install` |
 | `npm run sync` | `node ./core/cli.mjs sync` |
 | `npm run sync:check` | `node ./core/cli.mjs sync --check` |
 | `npm run modules` | `node ./core/cli.mjs modules list` |
@@ -38,6 +40,18 @@ All workspace operations run through a single CLI entrypoint: `core/cli.mjs` (al
 | `npm run check` | `npm run audit:strict && npm test` |
 
 ## Common Operator Workflows
+
+### 0. Creating a Fresh Workspace
+
+From a template checkout:
+
+```bash
+node core/cli.mjs install --dest ../my-workspace
+```
+
+Use `--harnesses opencode,codex` for a non-interactive subset, `--dry-run` to
+preview, and `--json` for a machine-readable report. See the
+[installer guide](installer.md).
 
 ### 1. Editing Rules, Skills, or Agents
 After editing `AGENTS.md`, `rules/`, `skills/`, or `agents/`:

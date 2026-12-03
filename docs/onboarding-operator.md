@@ -1,5 +1,22 @@
 # First-Time Local Setup
 
+## Create a New Workspace
+
+To create a separate workspace from a template checkout, run the guided installer:
+
+```bash
+node core/cli.mjs install --dest <new-folder>
+```
+
+The installer detects local tools and harnesses, copies only public template
+files, writes `workspace.local.json` when you select a harness subset, runs
+`sync`, and verifies the result. See the [installer guide](guides/installer.md)
+for flags, payload rules, and global options.
+
+The rest of this page covers an existing checkout.
+
+## Set Up an Existing Checkout
+
 1. Open the folder whose `package.json` names `agent-workspace-arch`.
 2. Run `node --version`. If Node is missing or its major version is below 22, install or select Node.js 22 or later. Reopen the terminal and check the version again.
 3. Run this command from the project root:

@@ -12,9 +12,23 @@ Installing `agent-workspace-arch` requires zero npm packages, zero accounts, and
   ```
 - **Windows links vs. copies**: `sync` and `wire` create directory junctions or symlinks by default. If symlinks are unavailable or you prefer physical copies, pass `--copy-links` to `sync` or `--copy` to `wire` (note: `wire` automatically falls back to tracked `copy-fallback` when symlinks fail).
 
+## Guided Installation (New Workspace)
+
+Start from a template checkout and let the installer create a separate workspace:
+
+```bash
+node core/cli.mjs install --dest <new-folder>
+```
+
+The installer detects Node, Git, and the six harnesses; copies only public
+template files; writes a gitignored `workspace.local.json` when you select a
+harness subset; runs `sync`; and verifies the result with `sync --check`, the
+strict audit, and the native tests. Global config and `wire` are optional and
+off by default. See the [installer guide](installer.md).
+
 ## Step 1: Place the Workspace Locally
 
-Clone or copy the repository to a local folder, then open a terminal in the folder whose `package.json` names `agent-workspace-arch`:
+To set up this checkout directly, clone or copy the repository to a local folder, then open a terminal in the folder whose `package.json` names `agent-workspace-arch`:
 
 ```bash
 git clone <repo-url> agent-workspace-arch

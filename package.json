@@ -16,6 +16,10 @@
     "node": ">=22.0.0"
   },
   "files": [
+    ".github/",
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
     "core/",
     "scripts/",
     "rules/",
@@ -27,7 +31,10 @@
     "docs/",
     "referencias/",
     "demo-kb/",
+    "my-knowledge/",
     "overrides/",
+    "sources/",
+    "tests/",
     "AGENTS.md",
     "CLAUDE.md",
     "workspace.json",
@@ -45,6 +52,7 @@
   "scripts": {
     "sync": "node ./core/cli.mjs sync",
     "sync:check": "node ./core/cli.mjs sync --check",
+    "install:workspace": "node ./core/cli.mjs install",
     "modules": "node ./core/cli.mjs modules list",
     "config": "node ./core/cli.mjs config show",
     "wire": "node ./core/cli.mjs wire",

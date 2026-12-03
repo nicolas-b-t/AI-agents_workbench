@@ -23,3 +23,5 @@ jobs:
         run: npm run guard:public
       - name: Run strict audit and tests
         run: npm run check
+      - name: Smoke install
+        run: node core/cli.mjs install --dest ../awa-install-smoke --harnesses codex --yes

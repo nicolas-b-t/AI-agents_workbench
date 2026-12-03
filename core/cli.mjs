@@ -16,6 +16,7 @@ import { scanExternalSources } from './sources/loader.mjs';
 import { listCategories, listKbEntries, readKbExcerpt, searchKb } from './kb/index.mjs';
 import { runAudit } from './audit/index.mjs';
 import { scaffoldProject } from './scaffold/project.mjs';
+import { installWorkspace } from './install/index.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
@@ -32,7 +33,13 @@ const BOOLEAN_FLAGS = new Set([
   'strict',
   'global',
   'local',
-  'force'
+  'force',
+  'yes',
+  'merge',
+  'install-deps',
+  'wire',
+  'wire-copy',
+  'global-config'
 ]);
 
 function parseFlags(argv) {
@@ -76,6 +83,50 @@ function printDiagnostics(diagnostics, write = console.log) {
   if (diagnostics.length > limit) write(`  ... ${diagnostics.length - limit} more`);
 }
 
+function parseList(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) return undefined;
+  return value.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function printInstallSummary(result) {
+  if (result.cancelled) {
+    console.log('install: cancelled');
+    return;
+  }
+  if (!result.applied) {
+    console.log(`install plan: ${result.plan?.dest ?? result.dest ?? '(no destination)'}`);
+    console.log(`  payload: ${result.plan?.payloadTotal ?? 0} files`);
+    console.log(`  harnesses: ${(result.plan?.harnesses ?? []).join(', ') || '(none)'}`);
+    console.log(`  local config: ${result.plan?.localConfig ? 'workspace.local.json' : 'baseline (no override)'}`);
+    console.log('Nothing was written. Re-run with --yes to apply.');
+    return;
+  }
+
+  console.log(`install: ${result.ok ? 'OK' : 'FAILED'} (${result.dest})`);
+  console.log(`  copied: ${result.payload.copied} files (${result.payload.skipped} skipped)`);
+  console.log(`  harnesses: ${result.harnesses.join(', ') || '(none)'}`);
+  console.log(`  local config: ${result.localConfig.written ? 'workspace.local.json' : 'baseline'}`);
+  console.log(
+    `  sync: ${result.sync.writtenFiles} tracked, ${result.sync.writtenLocalFiles} local, ${result.sync.changedMounts} mounts`
+  );
+  console.log(`  verification: ${result.verification.ok ? 'OK' : 'FAILED'}`);
+  for (const check of result.verification.checks.filter((item) => !item.ok)) {
+    console.log(`    [fail] ${check.name}${check.detail ? `: ${check.detail}` : ''}`);
+  }
+  if (result.globalConfig) {
+    console.log(
+      `  global config: ${result.globalConfig.created ? 'created' : 'skipped'} ${result.globalConfig.path ?? ''}`.trim()
+    );
+  }
+  if (result.wire) {
+    console.log(`  wire: ${result.wire.ok ? 'OK' : 'FAILED'}`);
+  }
+  if (result.logs) {
+    console.log(`  logs: ${result.logs.sourceLog} | ${result.logs.destLog}`);
+  }
+  for (const warning of result.warnings ?? []) console.log(`  warning: ${warning}`);
+}
+
 function printHelp() {
   console.log(`agent-workspace-arch CLI (v${packageInfo.version})
 
@@ -83,7 +134,12 @@ First local setup (Node.js 22+):
   node core/cli.mjs sync
   See docs/onboarding-operator.md for the setup guide.
 
+Create a fresh workspace:
+  node core/cli.mjs install --dest <path>
+  See docs/guides/installer.md for flags and safety rules.
+
 Usage:
+  node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]
   node core/cli.mjs sync [--check] [--copy-links] [--config <path>]
   node core/cli.mjs modules list | enable <id> | disable <id> [--global | --local] [--config <path>] [--json]
   node core/cli.mjs config show | init [--global | --local] [--force] | path [--global | --local] [--config <path>] [--json]
@@ -345,6 +401,28 @@ async function main() {
       targetDir: typeof flags['target-dir'] === 'string' ? flags['target-dir'] : 'tmp/projects'
     });
     console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (cmd === 'install') {
+    const res = await installWorkspace(root, {
+      dest: typeof flags.dest === 'string' ? flags.dest : undefined,
+      harnesses: parseList(flags.harnesses),
+      copyLinks: Boolean(flags['copy-links']),
+      wire: Boolean(flags.wire),
+      wireCopy: Boolean(flags['wire-copy']),
+      globalConfig: Boolean(flags['global-config']),
+      globalConfigPath,
+      homeDir,
+      yes: Boolean(flags.yes),
+      dryRun: Boolean(flags['dry-run']),
+      merge: Boolean(flags.merge),
+      json: Boolean(flags.json),
+      installDeps: Boolean(flags['install-deps'])
+    });
+    if (flags.json) console.log(JSON.stringify(res, null, 2));
+    else printInstallSummary(res);
+    if (!res.ok) process.exitCode = 1;
     return;
   }
 
