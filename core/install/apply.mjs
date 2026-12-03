@@ -4,7 +4,7 @@ import {
   ensureWithinRoot,
   exists,
   readTextLF,
-  writeJsonLF,
+  writePrivateJsonLF,
   writeTextLF
 } from '../lib/fs-utils.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
@@ -42,7 +42,7 @@ export async function writeLocalConfig(plan) {
   if (await exists(target)) {
     return { written: false, path: target, reason: 'workspace.local.json already exists' };
   }
-  await writeJsonLF(target, plan.localConfig);
+  await writePrivateJsonLF(target, plan.localConfig);
   return { written: true, path: target };
 }
 

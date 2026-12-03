@@ -192,6 +192,10 @@ test('CLI config and modules subcommands work in isolated temp dirs', async () =
     const initRes = run(['config', 'init', '--global', '--json']);
     assert.equal(initRes.status, 0, initRes.stderr);
     assert.equal(JSON.parse(initRes.stdout).created, true);
+    if (process.platform !== 'win32') {
+      const mode = (await fs.stat(globalConfigPath)).mode & 0o777;
+      assert.equal(mode, 0o600);
+    }
 
     // Refuses overwrite without --force
     const initDup = run(['config', 'init', '--global']);

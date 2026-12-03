@@ -29,24 +29,56 @@ export async function exists(targetPath) {
   }
 }
 
+function deepestExistingPath(targetPath) {
+  let current = path.resolve(targetPath);
+  for (;;) {
+    try {
+      fsSync.lstatSync(current);
+      return current;
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return current;
+    current = parent;
+  }
+}
+
+function realpathOrBlock(candidate, candidatePath) {
+  try {
+    return fsSync.realpathSync(candidate);
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      throw new Error(`Symlink escape blocked: "${candidatePath}" contains a broken symlink`);
+    }
+    throw err;
+  }
+}
+
+function isOutside(parent, candidate) {
+  const rel = path.relative(parent, candidate);
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+
 export function ensureWithinRoot(rootDir, candidatePath) {
   const resolvedRoot = path.resolve(rootDir);
   const resolvedTarget = path.isAbsolute(candidatePath)
     ? path.resolve(candidatePath)
     : path.resolve(resolvedRoot, candidatePath);
 
-  const rel = path.relative(resolvedRoot, resolvedTarget);
-  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+  if (isOutside(resolvedRoot, resolvedTarget)) {
     throw new Error(`Path escape blocked: "${candidatePath}" escapes root "${resolvedRoot}"`);
   }
 
-  if (fsSync.existsSync(resolvedRoot) && fsSync.existsSync(resolvedTarget)) {
-    const realRoot = fsSync.realpathSync(resolvedRoot);
-    const realTarget = fsSync.realpathSync(resolvedTarget);
-    const realRel = path.relative(realRoot, realTarget);
-    if (realRel === '..' || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
-      throw new Error(`Symlink escape blocked: "${candidatePath}" resolves outside root`);
-    }
+  // Resolve the deepest existing ancestor of both paths. A new target can sit
+  // below a symlinked directory; checking only an existing final target would
+  // miss that redirect and allow a write outside the root.
+  const rootProbe = deepestExistingPath(resolvedRoot);
+  const targetProbe = deepestExistingPath(resolvedTarget);
+  const realRoot = realpathOrBlock(rootProbe, resolvedRoot);
+  const realTarget = realpathOrBlock(targetProbe, resolvedTarget);
+  if (isOutside(realRoot, realTarget)) {
+    throw new Error(`Symlink escape blocked: "${candidatePath}" resolves outside root`);
   }
 
   return resolvedTarget;
@@ -84,6 +116,14 @@ export async function writeTextLF(filePath, content, { trailingNewline = true, i
 
 export async function writeJsonLF(filePath, data, options) {
   return writeTextLF(filePath, `${JSON.stringify(data, null, 2)}\n`, options);
+}
+
+export async function writePrivateJsonLF(filePath, data, options) {
+  const changed = await writeJsonLF(filePath, data, options);
+  if (process.platform !== 'win32') {
+    await fs.chmod(filePath, 0o600);
+  }
+  return changed;
 }
 
 export async function walkFiles(rootDir, {

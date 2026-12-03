@@ -100,6 +100,10 @@ test('harness subset writes workspace.local.json and keeps the full tracked base
 
     const local = await readJson(path.join(dest, 'workspace.local.json'));
     assert.deepEqual(local.modules.harnesses.enabled, ['codex']);
+    if (process.platform !== 'win32') {
+      const mode = (await fs.stat(path.join(dest, 'workspace.local.json'))).mode & 0o777;
+      assert.equal(mode, 0o600);
+    }
 
     assert.ok(await exists(path.join(dest, 'adapters', 'codex', '.codex', 'config.toml')));
     assert.ok(await exists(path.join(dest, 'adapters', 'opencode', 'opencode.json')));

@@ -216,17 +216,17 @@ test('wire rejects reapply and link conversion without modifying a locally edite
   }
 });
 
-test('Codex wire installs individual skills, and unwire cleans recognized legacy links', async () => {
+test('Codex wire installs individual skills, and unwire cleans the owned bundled path', async () => {
   const parent = await fs.realpath(os.tmpdir());
   const fakeHome = await fs.mkdtemp(path.join(parent, 'aiw-codex-upgrade-'));
   try {
     const args = ['--harnesses', 'codex', '--home', fakeHome];
-    const legacy = path.join(fakeHome, '.codex', 'skills-ai-agents_workbench');
+    const bundled = path.join(fakeHome, '.codex', 'skills-ai-agents_workbench');
     const native = path.join(fakeHome, '.agents', 'skills');
     const personal = path.join(native, 'personal-skill', 'SKILL.md');
     await fs.mkdir(path.dirname(personal), { recursive: true });
     await fs.writeFile(personal, 'Keep this skill.\n');
-    await createDirLink(legacy, path.join(ROOT, 'skills'));
+    await createDirLink(bundled, path.join(ROOT, 'skills'));
 
     const applied = runCli(['wire', '--apply', '--copy', ...args]);
     assert.equal(applied.status, 0, applied.stderr);
@@ -234,12 +234,12 @@ test('Codex wire installs individual skills, and unwire cleans recognized legacy
     assert.ok(actions.length > 1);
     assert.ok(actions.every((item) => path.dirname(item.destination) === native));
     assert.match(await fs.readFile(path.join(native, 'project-initiation', 'SKILL.md'), 'utf8'), /name: project-initiation/);
-    assert.ok(await fs.lstat(legacy));
+    assert.ok(await fs.lstat(bundled));
 
     const unwired = runCli(['wire', '--unwire', ...args]);
     assert.equal(unwired.status, 0, unwired.stderr);
     assert.equal(await fs.readFile(personal, 'utf8'), 'Keep this skill.\n');
-    await assert.rejects(() => fs.lstat(legacy), { code: 'ENOENT' });
+    await assert.rejects(() => fs.lstat(bundled), { code: 'ENOENT' });
     await assert.rejects(() => fs.lstat(path.join(native, 'project-initiation')), { code: 'ENOENT' });
   } finally {
     assert.equal(path.dirname(await fs.realpath(fakeHome)), parent);

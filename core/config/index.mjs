@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { exists, readJson, writeJsonLF } from '../lib/fs-utils.mjs';
+import { exists, readJson, writePrivateJsonLF } from '../lib/fs-utils.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import {
   getModuleDefinition,
@@ -202,7 +202,7 @@ export async function initConfigFile(projectRoot, {
   }
 
   const payload = scope === 'global' ? buildDefaultGlobalConfig() : buildDefaultLocalConfig();
-  await writeJsonLF(targetPath, payload);
+  await writePrivateJsonLF(targetPath, payload);
   return {
     created: true,
     overwritten: alreadyExists,
@@ -249,7 +249,7 @@ export async function setModuleEnabled(projectRoot, moduleId, enabled, {
     enabled: Boolean(enabled)
   };
 
-  await writeJsonLF(configPath, cfg);
+  await writePrivateJsonLF(configPath, cfg);
   const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir });
 
   return {

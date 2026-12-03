@@ -1,6 +1,6 @@
 # Public Demo Knowledge Base (`demo-kb/`)
 
-The [demo catalog](catalog.json) indexes ten public standards, guides, and templates. Use it to practice searching catalog metadata and reading bounded excerpts. See the [source and license notices](NOTICE.md) for attribution and licenses.
+The [demo catalog](catalog.json) indexes ten public standards, guides, and templates. Use it to practice searching catalog metadata and reading bounded excerpts. See the [source and license notices](NOTICE.md) for attribution and licenses. The bundled files are excerpts; some upstream companion links point to files that are not bundled.
 
 ## Bundled References (`DEMO-001` – `DEMO-010`)
 

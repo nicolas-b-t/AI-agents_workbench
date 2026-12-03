@@ -10,7 +10,7 @@
 
 Run `node core/cli.mjs sync` to install updates. It validates a staged copy of each external skill before projecting it into the local skill directories and adapters. A rejected update leaves the last approved copy installed. Changes made in `sources/` or `overrides/` take effect after a successful synchronization.
 
-When upgrading from 5.0.0, the first writable `sync` detaches managed links that point directly into `sources/` or `overrides/`. If validation fails, those legacy skills remain inactive until a successful `sync` installs an approved copy.
+Version 6 is a clean break. It reads `.aiw-managed-*` markers only, not the v5 `.awa-*` markers. Before upgrading, use a v5 checkout to remove global wiring and stale links, then delete the generated `.agents/` directory. See [Upgrading from v5](concept.md#upgrading-from-v5). Managed links created by v6 are detached only when their `.aiw-managed-*` entry points into `sources/` or `overrides/`.
 
 ## Copy-Before-Modify (`ORG-016`)
 Never mutate or truncate files inside `sources/`. To adapt upstream behavior, copy the item into `overrides/<repo>/<item>/` with an `UPSTREAM.md` sidecar recording origin, revision, and license.

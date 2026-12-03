@@ -36,11 +36,14 @@ Operators who use more than one AI coding client and want one maintainable setup
 | Surface | Value |
 |---|---|
 | Display name | `AI-agents_workbench` |
-| Repository and package | `ai-agents_workbench` |
+| GitHub repository | `AI-agents_workbench` |
+| npm package | `ai-agents_workbench` |
 | CLI | `aiw` |
 | Global config home | `~/.ai-agents_workbench/` |
 | Managed markers | `.aiw-managed-*` |
 | Version | `6.0.0` |
+
+The product version is independent of the manifest schema. `workspace.json` remains `workspace/5` because the schema did not change.
 
 ## What it is not
 

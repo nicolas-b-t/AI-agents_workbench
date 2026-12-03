@@ -22,7 +22,7 @@ node core/cli.mjs wire --unwire --harnesses codex
 
 Safety checks for Codex wiring:
 - If `~/.agents` or `~/.agents/skills` is a symlink/junction pointing somewhere else, `wire` reports a conflict and refuses to alter the target.
-- If a bundled `~/.codex/skills-ai-agents_workbench` path exists from an earlier layout, `wire --unwire --harnesses codex` removes it when this workspace owns it.
+- If an owned bundled `~/.codex/skills-ai-agents_workbench` path exists, `wire --unwire --harnesses codex` removes it. The v5 path `~/.codex/skills-agent-workspace-arch` is not read by v6; use a v5 checkout to unwire it before upgrading.
 
 ## Configuring Approval Policy & MCP Servers
 
@@ -42,7 +42,7 @@ The same structure is emitted for `sec-scanner` and `workspace-ops`. To enable a
 ## Capability Mappings & Sandbox Notes
 
 - **Reasoning effort:** `fast` -> `low`, `balanced` -> `medium`, `reasoning` -> `high`, `inherit` -> `medium`
-- **Sandboxed Codex sessions (`v5.0.2` observation):** In restricted sandboxes, Codex reads root `AGENTS.md` and guides setup, but the sandbox may block reading files or running `node --version` until you run setup commands in your terminal or grant permission.
+- **Sandboxed Codex sessions:** In restricted sandboxes, Codex reads root `AGENTS.md` and guides setup, but the sandbox may block reading files or running `node --version` until you run setup commands in your terminal or grant permission.
 
 ## Verification & Status
 
