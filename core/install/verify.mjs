@@ -167,10 +167,10 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
   if (!plan.merge) {
     for (const entry of [
       'tracking',
-      'auditoria',
-      'historico',
+      'audit',
+      'history',
       'docs/guides/html',
-      'docs/migracao-ai-workspace.md',
+      'docs/migration-ai-workspace.md',
       'docs/resource-installer-plan.md',
       'report.html',
       '.git',

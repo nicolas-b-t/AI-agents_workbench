@@ -122,7 +122,7 @@ export function classifyPublicPath(relPath) {
     if (posixPath.startsWith('docs/guides/html/')) {
       return { include: false, reason: 'docs/guides/html/ is internal-only' };
     }
-    if (posixPath === 'docs/migracao-ai-workspace.md' || posixPath === 'docs/resource-installer-plan.md') {
+    if (posixPath === 'docs/migration-ai-workspace.md' || posixPath === 'docs/resource-installer-plan.md') {
       return { include: false, reason: 'document is internal-only' };
     }
   }
@@ -168,10 +168,10 @@ export async function listPayloadFiles(sourceRoot) {
  */
 export const FORBIDDEN_DESTINATION_PATHS = Object.freeze([
   'tracking',
-  'auditoria',
-  'historico',
+  'audit',
+  'history',
   'docs/guides/html',
-  'docs/migracao-ai-workspace.md',
+  'docs/migration-ai-workspace.md',
   'docs/resource-installer-plan.md',
   'report.html',
   'my-knowledge/catalog.json'

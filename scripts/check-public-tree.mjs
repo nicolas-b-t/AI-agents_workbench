@@ -4,10 +4,10 @@ import { execSync } from 'node:child_process';
 
 const blocked = [
   'tracking/',
-  'auditoria/',
-  'historico/',
+  'audit/',
+  'history/',
   'docs/guides/html/',
-  'docs/migracao-ai-workspace.md',
+  'docs/migration-ai-workspace.md',
   'docs/resource-installer-plan.md',
   'references/adherence-report',
   'report.html'

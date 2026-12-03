@@ -22,7 +22,7 @@ When you run `node core/cli.mjs kb ...` or call `mcp/repertory`, the loader merg
 | `category` substring | `+3` |
 | `summary` substring | `+2` |
 
-Entries support bilingual tags (for example, `DEMO-009` includes both `"code-review"` and `"revisao de codigo"`), and `--limit` defaults to `5` results.
+Entries use lowercase ASCII tags. The search matches tags, titles, categories, and summaries. `--limit` defaults to `5` results.
 
 ## Large-File Read Guard (`> 30 KB`) & Pagination
 

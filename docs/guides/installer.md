@@ -145,8 +145,8 @@ It never copies:
 - `workspace.local.json`
 - pulled repositories under `sources/`
 - private catalogs under `my-knowledge/`
-- internal-only paths such as `tracking/`, `auditoria/`, `historico/`,
-  `docs/guides/html/`, `docs/migracao-ai-workspace.md`, and
+- internal-only paths such as `tracking/`, `audit/`, `history/`,
+  `docs/guides/html/`, `docs/migration-ai-workspace.md`, and
   `docs/resource-installer-plan.md`
 
 `my-knowledge/` is copied only as shipped: `README.md`,

@@ -59,7 +59,7 @@ export const MODULE_DEFINITIONS = Object.freeze([
     id: 'auditing',
     required: false,
     defaultEnabled: true,
-    paths: Object.freeze(['core/audit', 'auditoria']),
+    paths: Object.freeze(['core/audit', 'audit']),
     dependencies: Object.freeze(['core-governance'])
   }),
   Object.freeze({

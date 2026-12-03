@@ -31,16 +31,16 @@ node core/cli.mjs kb categories
 node core/cli.mjs kb list --source demo-kb
 ```
 
-### Exercise 2: Search Metadata in English and Portuguese
+### Exercise 2: Search Metadata by Title, Category, Tag, and Summary
 Search across titles, categories, tags, and summaries, or filter by category:
 
 ```bash
 node core/cli.mjs kb search "SSDF" --limit 5 --source demo-kb
-node core/cli.mjs kb search "revisao codigo" --limit 1 --source demo-kb
+node core/cli.mjs kb search "code quality" --limit 1 --source demo-kb
 node core/cli.mjs kb search "adr" --category architecture-governance --source demo-kb
 ```
 
-`SSDF` returns `DEMO-005`, `revisao codigo` matches the Portuguese tags on `DEMO-009`, and the category-filtered `adr` search returns `DEMO-003`.
+`SSDF` returns `DEMO-005`, `code quality` returns `DEMO-009`, and the category-filtered `adr` search returns `DEMO-003`.
 
 ### Exercise 3: Practice Bounded Reads & Pagination on `> 30 KB` Files
 Read small byte slices from large OSCAL/JSON references and advance with `--offset`:
