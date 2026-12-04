@@ -18,16 +18,17 @@ can also start it with a double-click on `install.cmd`, `install.command`, or
 `install.sh`.
 
 The installer resolves the template from its own `core/cli.mjs`, so it also runs
-from any directory with an absolute path. The destination receives a
-self-contained copy. Accept the prompt to expose the installed workbench as
-global `aiw`, or pass `--link-cli`.
+from any directory with an absolute path. Choose a new or empty folder. The
+installer puts the system under `.aiw/` and creates `projects/`, `skills/`,
+`mcp/`, and `resources/` for your work. Accept the prompt or pass `--link-cli`
+to expose the installed workbench as global `aiw`.
 
 The installer handles setup:
 
 - detects Node, Git, and installed harnesses;
 - asks which harnesses use the workbench;
 - copies only public template files;
-- writes `workspace.local.json` when you select a harness subset;
+- writes `.aiw/workspace.local.json` when you select a harness subset;
 - generates adapters and maps with `sync`;
 - verifies with `sync --check`, strict audit, and the native tests.
 
@@ -44,10 +45,10 @@ node install.mjs --dest ../my-workbench --harnesses opencode,codex --yes
 Open the new workbench in your harness and ask it to read `AGENTS.md`. Start a project with:
 
 ```bash
-node core/cli.mjs scaffold --slug my-project --title "My Project"
+node .aiw/core/cli.mjs scaffold --slug my-project --title "My Project"
 ```
 
-The installer can link the installed workbench as global `aiw`; after that, `aiw` works from any directory.
+The installer can link the installed workbench as global `aiw`. After that, `aiw` works from any directory. In a source checkout, use `node core/cli.mjs` for the same commands.
 
 ## Included
 

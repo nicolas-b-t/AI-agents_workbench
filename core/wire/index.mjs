@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { exists, readJson, writeJsonLF } from '../lib/fs-utils.mjs';
 import {
   applyManagedCopy,
@@ -78,8 +79,8 @@ export async function planGlobalWire(projectRoot, {
   unwire = false,
   globalConfigPath
 } = {}) {
-  const root = path.resolve(projectRoot);
-  const sourceSkills = path.join(root, 'skills');
+  const { workspaceRoot: root, systemRoot } = resolveWorkspacePaths(projectRoot);
+  const sourceSkills = path.join(systemRoot, 'skills');
   const targets = resolveUserConfigDirs(homeDir);
   const effective = unwire ? null : await loadEffectiveConfig(root, { globalConfigPath, homeDir });
   const selected = harnesses && harnesses.length > 0

@@ -6,7 +6,7 @@ export function emitOpencode({ agents, mcpServers, rootAgentsMd }) {
 
   files['adapters/opencode/AGENTS.md'] = rootAgentsMd;
 
-  const servers = {};
+  const servers = Object.create(null);
   for (const srv of mcpServers) {
     const commandArr = [
       srv.command,
@@ -17,7 +17,8 @@ export function emitOpencode({ agents, mcpServers, rootAgentsMd }) {
       command: commandArr,
       disabled: true,
       environment: {
-        AIW_PROJECT_ROOT: '{env:AIW_PROJECT_ROOT}'
+        AIW_PROJECT_ROOT: '{env:AIW_PROJECT_ROOT}',
+        ...srv.env
       }
     };
   }

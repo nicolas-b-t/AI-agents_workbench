@@ -1,13 +1,15 @@
 # CLI Reference & Operator Workflows
 
-All workspace operations run through a single CLI entrypoint: `core/cli.mjs` (also exposed as `aiw` in `package.json`). The installer has a root shortcut: `install.mjs`.
+The examples on this page run from a source checkout. From an installed
+workspace, use `node .aiw/core/cli.mjs` or the optional global `aiw` command.
+Run `node install.mjs` from the source checkout to start the installer.
 
 ## CLI Commands
 
 | Command & Flags | Behavior |
 |---|---|
 | `node core/cli.mjs --version` | Print the CLI version. |
-| `node install.mjs [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--link-cli] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]` | Creates a fresh self-contained workspace from the public template. Detects tools and harnesses, writes a gitignored `workspace.local.json` for a harness subset, runs `sync`, and verifies with `sync --check`, strict audit, and native tests. Global config, `wire`, and the global `aiw` link are opt-in. Add `--gui` for the visual installer. The root script runs `core/cli.mjs install` with the same flags. |
+| `node install.mjs [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--link-cli] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--install-deps]` | Creates a workspace in an empty folder. Puts the system in `.aiw/`, creates the operator folders, runs `sync`, and verifies the result. Global config, `wire`, and the global `aiw` link are opt-in. Add `--gui` for the visual installer. |
 | `node core/cli.mjs sync [--check] [--copy-links] [--config <path>] [--json]` | Scans external sources, compiles `adapters/` and `maps/`, projects skills into `.agents/skills/` and enabled harnesses, and writes `.agents/runtime-config.json` (plus `.agents/local-mcp/`) when user overrides exist. `--check` verifies zero drift against tracked `workspace.json` without writing. |
 | `node core/cli.mjs modules list [--config <path>] [--json]` | Lists all 9 modules (`core-governance` + 8 optional), their `enabled` status, `required` flag, and effective config source (`default`, `workspace`, `global`, or `local`). |
 | `node core/cli.mjs modules enable <id> [--global \| --local] [--config <path>] [--json]` | Enables an optional module in global (`~/.ai-agents_workbench/config.json`) or local (`workspace.local.json`) config. Defaults to `--global`. |

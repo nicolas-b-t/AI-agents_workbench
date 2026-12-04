@@ -5,41 +5,48 @@ import {
   ensureWithinRoot,
   exists,
   readTextLF,
-  writePrivateJsonLF,
-  writeTextLF
+  writePrivateJsonLF
 } from '../lib/fs-utils.mjs';
+import { LAYOUT_MARKER } from '../lib/workspace-paths.mjs';
+import { requireEmptyDestination } from './plan.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
 import { initConfigFile, resolveGlobalConfigPath } from '../config/index.mjs';
 import { applyGlobalWire } from '../wire/index.mjs';
 
 export async function copyPayload(plan) {
-  let copied = 0;
-  let skipped = 0;
-
+  await fs.mkdir(plan.dest, { recursive: true });
+  await requireEmptyDestination(plan.dest);
+  await fs.mkdir(ensureWithinRoot(plan.dest, plan.systemRoot));
   for (const file of plan.payload) {
-    const target = ensureWithinRoot(plan.dest, file.relPath);
-    if (await exists(target)) {
-      if (plan.merge) {
-        skipped += 1;
-        continue;
-      }
-      throw new Error(`Destination file already exists: ${file.relPath}`);
-    }
+    const target = ensureWithinRoot(plan.systemRoot, file.relPath);
     await fs.mkdir(path.dirname(target), { recursive: true });
     if (file.text) {
-      await writeTextLF(target, await readTextLF(file.absPath));
+      const content = await readTextLF(file.absPath);
+      await fs.writeFile(target, content && !content.endsWith('\n') ? `${content}\n` : content, { flag: 'wx' });
     } else {
-      await fs.copyFile(file.absPath, target);
+      await fs.copyFile(file.absPath, target, fs.constants.COPYFILE_EXCL);
     }
-    copied += 1;
   }
-
-  return { copied, skipped };
+  for (const folder of ['projects', 'skills', 'mcp', 'resources/repos', 'resources/overrides', 'resources/knowledge/files']) {
+    await fs.mkdir(ensureWithinRoot(plan.dest, folder), { recursive: true });
+  }
+  for (const [source, target] of [
+    ['core/install/operator/README.md', 'README.md'],
+    ['core/install/operator/AGENTS.md', 'AGENTS.md'],
+    ['core/install/operator/workbench.gitignore', '.gitignore'],
+    ['CLAUDE.md', 'CLAUDE.md'],
+    ['core/install/operator/servers.example.json', 'mcp/servers.example.json'],
+    ['my-knowledge/catalog.example.json', 'resources/knowledge/catalog.example.json']
+  ]) {
+    await fs.copyFile(path.join(plan.systemRoot, source), ensureWithinRoot(plan.dest, target), fs.constants.COPYFILE_EXCL);
+  }
+  await fs.writeFile(path.join(plan.systemRoot, LAYOUT_MARKER), '{"version":1}\n', { flag: 'wx' });
+  return { copied: plan.payload.length, skipped: 0 };
 }
 
 export async function writeLocalConfig(plan) {
   if (!plan.localConfig) return { written: false, reason: 'baseline selection' };
-  const target = ensureWithinRoot(plan.dest, 'workspace.local.json');
+  const target = ensureWithinRoot(plan.systemRoot, 'workspace.local.json');
   if (await exists(target)) {
     return { written: false, path: target, reason: 'workspace.local.json already exists' };
   }
@@ -48,14 +55,7 @@ export async function writeLocalConfig(plan) {
 }
 
 export async function runSync(plan) {
-  const previous = process.env.AIW_IGNORE_GLOBAL_CONFIG;
-  process.env.AIW_IGNORE_GLOBAL_CONFIG = '1';
-  try {
-    return await syncWorkspace(plan.dest, { copyLinks: plan.copyLinks });
-  } finally {
-    if (previous === undefined) delete process.env.AIW_IGNORE_GLOBAL_CONFIG;
-    else process.env.AIW_IGNORE_GLOBAL_CONFIG = previous;
-  }
+  return syncWorkspace(plan.dest, { copyLinks: plan.copyLinks, ignoreGlobal: true });
 }
 
 export async function ensureGlobalConfig(plan) {
@@ -85,13 +85,13 @@ export async function ensureGlobalConfig(plan) {
 export async function linkWorkspaceCli(plan) {
   const result = process.platform === 'win32'
     ? spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'npm link'], {
-        cwd: plan.dest,
+        cwd: plan.systemRoot,
         encoding: 'utf8',
         timeout: 120000,
         windowsHide: true
       })
     : spawnSync('npm', ['link'], {
-        cwd: plan.dest,
+        cwd: plan.systemRoot,
         encoding: 'utf8',
         timeout: 120000,
         windowsHide: true

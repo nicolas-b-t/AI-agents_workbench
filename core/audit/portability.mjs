@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { readJson, walkFiles } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 
 const TEXT_EXTENSIONS = new Set([
   '.md', '.json', '.mjs', '.js', '.xml', '.yml', '.yaml', '.toml', '.sh', '.editorconfig', '.gitattributes', '.gitignore'
@@ -42,9 +43,10 @@ async function existsExactCase(rootDir, relPath) {
 }
 
 export async function runPortabilityAudit(projectRoot) {
-  const root = path.resolve(projectRoot);
+  const { systemRoot: root, installed } = resolveWorkspacePaths(projectRoot);
   const findings = [];
   const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
+  if (installed) ignoreDirs.add('runtime');
   const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: true });
 
   for (const item of walked) {
@@ -53,6 +55,7 @@ export async function runPortabilityAudit(projectRoot) {
       rel === 'workspace.local.json'
       || rel === '.agents/runtime-config.json'
       || rel.startsWith('.agents/local-mcp/')
+      || (installed && rel.startsWith('adapters/dsh/skills/'))
     ) {
       continue;
     }

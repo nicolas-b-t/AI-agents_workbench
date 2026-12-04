@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import packageInfo from '../package.json' with { type: 'json' };
 import { exists } from './lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from './lib/workspace-paths.mjs';
 import { MODULE_DEFINITIONS } from './modules/registry.mjs';
 import {
   initConfigFile,
@@ -100,7 +101,7 @@ function printInstallSummary(result) {
     console.log(`install plan: ${result.plan?.dest ?? result.dest ?? '(no destination)'}`);
     console.log(`  payload: ${result.plan?.payloadTotal ?? 0} files`);
     console.log(`  harnesses: ${(result.plan?.harnesses ?? []).join(', ') || '(none)'}`);
-    console.log(`  local config: ${result.plan?.localConfig ? 'workspace.local.json' : 'baseline (no override)'}`);
+    console.log(`  local config: ${result.plan?.localConfig ? '.aiw/workspace.local.json' : 'baseline (no override)'}`);
     console.log('Nothing was written. Re-run with --yes to apply.');
     return;
   }
@@ -108,7 +109,7 @@ function printInstallSummary(result) {
   console.log(`install: ${result.ok ? 'OK' : 'FAILED'} (${result.dest})`);
   console.log(`  copied: ${result.payload.copied} files (${result.payload.skipped} skipped)`);
   console.log(`  harnesses: ${result.harnesses.join(', ') || '(none)'}`);
-  console.log(`  local config: ${result.localConfig.written ? 'workspace.local.json' : 'baseline'}`);
+  console.log(`  local config: ${result.localConfig.written ? '.aiw/workspace.local.json' : 'baseline'}`);
   console.log(
     `  sync: ${result.sync.writtenFiles} tracked, ${result.sync.writtenLocalFiles} local, ${result.sync.changedMounts} mounts`
   );
@@ -134,6 +135,7 @@ function printInstallSummary(result) {
 }
 
 function printHelp() {
+  const prefix = resolveWorkspacePaths(DEFAULT_ROOT).installed ? '.aiw/' : '';
   console.log(`AI-agents_workbench CLI (v${packageInfo.version})
 
 First local setup (Node.js 22+):
@@ -147,7 +149,7 @@ Create a fresh workspace:
 
 Usage:
   node core/cli.mjs --version
-  node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--link-cli] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--merge] [--install-deps]
+  node core/cli.mjs install [--dest <path>] [--harnesses h1,h2] [--copy-links] [--wire] [--wire-copy] [--global-config] [--link-cli] [--config <path>] [--home <dir>] [--yes] [--dry-run] [--json] [--install-deps]
   node core/cli.mjs sync [--check] [--copy-links] [--config <path>]
   node core/cli.mjs modules list | enable <id> | disable <id> [--global | --local] [--config <path>] [--json]
   node core/cli.mjs config show | init [--global | --local] [--force] | path [--global | --local] [--config <path>] [--json]
@@ -156,7 +158,9 @@ Usage:
   node core/cli.mjs kb list | categories | search <query> [--limit 5] | read <id> [--max-bytes 4096] [--config <path>]
   node core/cli.mjs audit [--project .] [--portability] [--strict] [--config <path>] [--json]
   node core/cli.mjs scaffold --slug <kebab> --title "<title>" [--profile light|standard|full] [--brief <path>] [--target-dir <dir>] [--config <path>]
-`);
+`.replaceAll('node core/cli.mjs', `node ${prefix}core/cli.mjs`)
+    .replaceAll('node install.mjs', `node ${prefix}install.mjs`)
+    .replaceAll('See docs/', `See ${prefix}docs/`));
 }
 
 async function main() {
@@ -173,7 +177,8 @@ async function main() {
 
   const { flags, positionals } = parseFlags(argv);
   const cmd = positionals[0];
-  const root = flags.project ? path.resolve(flags.project) : DEFAULT_ROOT;
+  const layout = resolveWorkspacePaths(flags.project || DEFAULT_ROOT);
+  const root = layout.workspaceRoot;
   const globalConfigPath = typeof flags.config === 'string' ? flags.config : undefined;
   const homeDir = typeof flags.home === 'string' ? flags.home : undefined;
 
@@ -245,7 +250,7 @@ async function main() {
     if (sub === 'path') {
       const scope = resolveScope(flags);
       const targetPath = scope === 'local'
-        ? path.join(root, 'workspace.local.json')
+        ? layout.localConfig
         : resolveGlobalConfigPath({ globalConfigPath, homeDir });
       const fileExists = await exists(targetPath);
       if (flags.json) {
@@ -330,6 +335,7 @@ async function main() {
       console.log(`scan: skipped (${res.reason})`);
     } else {
       console.log(`scan: ok=${res.ok}, repos=${res.repos.length}, collisions=${res.collisions.length}, securityFindings=${res.securityFindings.length}, overrideIssues=${res.overrideIssues.length}`);
+      printDiagnostics(res.repos.map((repo) => `${repo.path}: ${repo.quarantined ? 'quarantined' : `${repo.skills.length} skills found`}`));
       if (!res.ok) {
         printDiagnostics([
           ...res.collisions.map((c) => `collision: ${c.path} (${c.reason})`),
@@ -418,11 +424,14 @@ async function main() {
   }
 
   if (cmd === 'install') {
+    if (flags.merge) {
+      throw new Error('--merge has been retired. Choose an empty installation folder and copy your files after setup.');
+    }
     if (flags.gui) {
       const { startGuiServer } = await import('./install/gui/server.mjs');
       const parsedPort = Number(flags.port);
       const server = await startGuiServer({
-        sourceRoot: root,
+        sourceRoot: layout.systemRoot,
         homeDir,
         port: Number.isInteger(parsedPort) && parsedPort >= 0 ? parsedPort : 0,
         open: !flags['no-open']
@@ -437,7 +446,7 @@ async function main() {
       await server.waitUntilClosed();
       return;
     }
-    const res = await installWorkspace(root, {
+    const res = await installWorkspace(layout.systemRoot, {
       dest: typeof flags.dest === 'string' ? flags.dest : undefined,
       harnesses: parseList(flags.harnesses),
       copyLinks: Boolean(flags['copy-links']),
@@ -449,7 +458,6 @@ async function main() {
       homeDir,
       yes: Boolean(flags.yes),
       dryRun: Boolean(flags['dry-run']),
-      merge: Boolean(flags.merge),
       json: Boolean(flags.json),
       installDeps: Boolean(flags['install-deps'])
     });

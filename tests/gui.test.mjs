@@ -9,11 +9,18 @@ import { startGuiServer } from '../core/install/gui/server.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 async function withServer(run) {
-  const server = await startGuiServer({ sourceRoot: ROOT, port: 0, open: false, idleMs: 0 });
+  const opened = [];
+  const server = await startGuiServer({
+    sourceRoot: ROOT, port: 0, open: false, idleMs: 0,
+    openFolder(folder) {
+      opened.push(folder);
+      return { ok: true };
+    }
+  });
   const base = `http://127.0.0.1:${server.port}`;
   const url = (route) => `${base}${route}${route.includes('?') ? '&' : '?'}token=${server.token}`;
   try {
-    await run({ server, base, url });
+    await run({ server, base, url, opened });
   } finally {
     await server.close();
   }
@@ -82,6 +89,17 @@ test('GUI validates a plan and rejects the template folder as destination', asyn
       const body = await invalid.json();
       assert.equal(body.ok, false);
       assert.match(body.message, /source folder/i);
+
+      const nonempty = path.join(temp, 'nonempty');
+      await fs.mkdir(nonempty);
+      await fs.writeFile(path.join(nonempty, 'keep.txt'), 'keep me\n');
+      for (const route of ['/api/validate', '/api/install']) {
+        const rejected = await post(url(route), { dest: nonempty, harnesses: ['codex'] }, server.token);
+        assert.equal(rejected.status, 400);
+        assert.equal((await rejected.json()).code, 'DEST_NOT_EMPTY');
+      }
+      assert.deepEqual(await fs.readdir(nonempty), ['keep.txt']);
+      assert.equal(await fs.readFile(path.join(nonempty, 'keep.txt'), 'utf8'), 'keep me\n');
     } finally {
       await fs.rm(temp, { recursive: true, force: true });
     }
@@ -89,7 +107,7 @@ test('GUI validates a plan and rejects the template folder as destination', asyn
 });
 
 test('GUI installs a workspace and reports progress events', async () => {
-  await withServer(async ({ server, url }) => {
+  await withServer(async ({ server, url, opened }) => {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-gui-install-'));
     try {
       const dest = path.join(temp, 'workbench');
@@ -107,9 +125,13 @@ test('GUI installs a workspace and reports progress events', async () => {
       assert.equal(payload.status, 'done', payload.error ?? '');
       assert.equal(payload.result.ok, true);
       assert.equal(payload.result.dest, path.resolve(dest));
+      assert.deepEqual(opened, [path.resolve(dest)]);
 
-      assert.equal(await fs.stat(path.join(dest, 'install.mjs')).then(() => true), true);
-      assert.equal(await fs.stat(path.join(dest, 'projects', '_template', 'AGENTS.md')).then(() => true), true);
+      assert.deepEqual((await fs.readdir(dest)).sort(), [
+        '.agents', '.aiw', '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'README.md', 'mcp', 'projects', 'resources', 'skills'
+      ]);
+      assert.ok((await fs.stat(path.join(dest, '.aiw', 'install.mjs'))).isFile());
+      assert.ok((await fs.stat(path.join(dest, '.aiw', 'projects', '_template', 'AGENTS.md'))).isFile());
 
       const events = server.getJob()?.events ?? [];
       assert.equal(events.some((event) => event.type === 'phase' && event.id === 'copy'), true);

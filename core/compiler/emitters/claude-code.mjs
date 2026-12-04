@@ -32,12 +32,13 @@ export function emitClaudeCode({ workspaceConfig, agents, mcpServers, rootAgents
     files[`adapters/claude-code/agents/${agent.slug}.md`] = serializeFrontmatter(meta, agent.body);
   }
 
-  const mcpServersMap = {};
+  const mcpServersMap = Object.create(null);
   for (const srv of mcpServers) {
     mcpServersMap[srv.name] = {
       type: 'stdio',
       command: srv.command,
       args: (srv.args || []).map((a) => a.replace(/\$\{PROJECT_ROOT\}/g, '${CLAUDE_PLUGIN_ROOT}/../..')),
+      ...(Object.keys(srv.env || {}).length ? { env: srv.env } : {}),
       disabled: true
     };
   }

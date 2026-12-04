@@ -11,10 +11,10 @@ export function emitDsh({ skills, mcpServers, rootAgentsMd }) {
     'plugins:'
   ];
   for (const srv of mcpServers) {
-    const safeArgs = (srv.args || []).map((a) => `"${a.replace(/\$\{PROJECT_ROOT\}/g, '.')}"`).join(', ');
-    ymlLines.push(`  "~@deepseek-ai/dsh-mcp-manager/server:${srv.name}":`);
+    const safeArgs = (srv.args || []).map((a) => JSON.stringify(a.replace(/\$\{PROJECT_ROOT\}/g, '.'))).join(', ');
+    ymlLines.push(`  ${JSON.stringify(`~@deepseek-ai/dsh-mcp-manager/server:${srv.name}`)}:`);
     ymlLines.push('    enabled: false');
-    ymlLines.push(`    command: "${srv.command}"`);
+    ymlLines.push(`    command: ${JSON.stringify(srv.command)}`);
     ymlLines.push(`    args: [${safeArgs}]`);
   }
   ymlLines.push('');

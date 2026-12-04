@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ensureWithinRoot, exists, normalizeLF, writeJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -21,9 +22,15 @@ export async function scaffoldProject(projectRoot, {
     throw new Error(`Invalid profile "${profile}": expected light | standard | full`);
   }
 
-  const root = path.resolve(projectRoot);
+  const { workspaceRoot: root, systemRoot, installed } = resolveWorkspacePaths(projectRoot);
   const parentAbs = ensureWithinRoot(root, targetDir);
   const projectAbs = ensureWithinRoot(root, path.join(parentAbs, slug));
+  if (installed) {
+    const relativeToSystem = path.relative(systemRoot, projectAbs);
+    if (!relativeToSystem || (relativeToSystem !== '..' && !relativeToSystem.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeToSystem))) {
+      throw new Error('Choose a project destination outside the .aiw system folder');
+    }
+  }
 
   if (await exists(projectAbs)) {
     throw new Error(`Target project directory already exists: ${path.relative(root, projectAbs)}`);

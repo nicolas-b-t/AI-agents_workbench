@@ -283,7 +283,6 @@ function readOptions() {
     dest: el('dest').value.trim(),
     harnesses: [...state.options.harnesses],
     copyLinks: el('opt-copy').checked,
-    merge: el('opt-merge').checked,
     globalConfig: el('opt-global').checked,
     wire: el('opt-wire').checked,
     wireCopy: el('opt-wire-copy').checked,
@@ -296,7 +295,6 @@ function applyOptionsToForm() {
   el('dest').value = options.dest || state.data.defaultDestination;
   el('dest-hint').textContent = `Default: ${state.data.defaultDestination}`;
   el('opt-copy').checked = options.copyLinks;
-  el('opt-merge').checked = options.merge;
   el('opt-global').checked = options.globalConfig;
   el('opt-wire').checked = options.wire;
   el('opt-wire-copy').checked = options.wireCopy;
@@ -329,15 +327,12 @@ async function validate() {
     state.plan = result.plan;
     state.wirePreview = result.wirePreview;
     state.commands = result.commands;
-    el('merge-row').hidden = true;
-    el('opt-merge').checked = false;
     el('install').disabled = false;
     renderReview();
     showStep(3);
   } catch (error) {
     if (error.code === 'DEST_NOT_EMPTY') {
-      el('merge-row').hidden = false;
-      showConfigureError('This folder is not empty. Enable merge to add files without overwriting existing ones.');
+      showConfigureError('This folder is not empty. Choose an empty folder and copy your files after setup.');
       return;
     }
     showConfigureError(error.message);
@@ -375,7 +370,7 @@ function renderReview() {
     summaryRow('Destination', plan.dest),
     summaryRow('Files to copy', String(plan.payloadTotal)),
     summaryRow('Harnesses', plan.harnesses.length ? plan.harnesses.join(', ') : 'None selected'),
-    summaryRow('Local override', plan.localConfig ? 'workspace.local.json' : 'Baseline (no override)'),
+    summaryRow('Local override', plan.localConfig ? '.aiw/workspace.local.json' : 'Baseline (no override)'),
     summaryRow('Modules', plan.modules.join(', ')),
     summaryRow('Standards', plan.baselineStandards.join(', ')),
     summaryRow('Verification', el('verify').value),
@@ -698,7 +693,6 @@ async function boot() {
     dest: state.data.defaultDestination,
     harnesses: new Set(state.data.defaults.harnesses),
     copyLinks: state.data.defaults.copyLinks,
-    merge: state.data.defaults.merge,
     globalConfig: state.data.defaults.globalConfig,
     wire: state.data.defaults.wire,
     wireCopy: state.data.defaults.wireCopy,

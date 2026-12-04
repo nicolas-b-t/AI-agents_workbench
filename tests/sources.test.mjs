@@ -199,7 +199,7 @@ test('text diagnostics limit findings and JSON keeps all scan issues', async () 
     assert.equal(json.status, 1);
     assert.equal(JSON.parse(json.stdout).overrideIssues.length, 12);
 
-    const sync = run('sync', '--check');
+    const sync = run('sync');
     assert.equal(sync.status, 1);
     assert.equal((sync.stderr.match(/^  - overrides\//gm) || []).length, 10);
     assert.match(sync.stderr, /\.\.\. 2 more/);
@@ -227,7 +227,8 @@ test('sync detaches a legacy external link even when the first update is rejecte
     await fs.mkdir(override, { recursive: true });
     await fs.writeFile(path.join(override, 'SKILL.md'), '---\nname: no-provenance\n---\nPending\n');
 
-    await assert.rejects(() => syncWorkspace(dir, { check: true }), /UPSTREAM\.md/);
+    const check = await syncWorkspace(dir, { check: true });
+    assert.ok(check.diffs.some((diff) => diff.path === 'maps/workspace.xml' && diff.status === 'missing'));
     assert.equal((await fs.lstat(dest)).isSymbolicLink(), true);
     await assert.rejects(() => syncWorkspace(dir), /UPSTREAM\.md/);
     await assert.rejects(() => fs.lstat(dest), { code: 'ENOENT' });

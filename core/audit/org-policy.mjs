@@ -43,11 +43,12 @@ const RUNTIME_MOUNT_PREFIXES = [
   'adapters/chatgpt/skills'
 ];
 
-export async function runOrgPolicyAudit(projectRoot) {
+export async function runOrgPolicyAudit(projectRoot, { installed = false } = {}) {
   const root = path.resolve(projectRoot);
   const findings = [];
 
   const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
+  if (installed) ignoreDirs.add('runtime');
   const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: false });
 
   for (const item of walked) {
@@ -55,6 +56,7 @@ export async function runOrgPolicyAudit(projectRoot) {
       item.relPath === 'workspace.local.json'
       || item.relPath === '.agents/runtime-config.json'
       || item.relPath.startsWith('.agents/local-mcp/')
+      || (installed && item.relPath.startsWith('adapters/dsh/skills/'))
       || RUNTIME_MOUNT_PREFIXES.some((p) => item.relPath === p || item.relPath.startsWith(`${p}/`))
     ) {
       continue;

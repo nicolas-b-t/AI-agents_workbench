@@ -6,6 +6,11 @@
 
 ## From source to configuration
 
+The installer puts the system under `.aiw/` and leaves project work,
+personal skills, MCP registrations, and resources at the operator workspace
+root. CLI and MCP commands resolve these two locations from the installed
+layout marker. See the [installed layout guide](guides/installer.md#installed-workspace).
+
 | Component | Role |
 |---|---|
 | [`AGENTS.md`](../AGENTS.md), [`rules/`](../rules/), and [`workspace.json`](../workspace.json) | Shared rules, the `workspace/5` manifest, and the global model [`workspace.global.example.json`](../workspace.global.example.json) (`rules/org-policy/global-config.schema.json`). The compact `AGENTS.md` contains the entry instructions (Prompt 0), including the initiation interview and the PMBOK and ASD-STE100 baselines. |

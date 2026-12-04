@@ -1,7 +1,11 @@
 import { mapModelTier } from '../capabilities.mjs';
 
 function escapeTomlString(str) {
-  return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return JSON.stringify(String(str)).slice(1, -1);
+}
+
+function tomlKey(key) {
+  return /^[a-zA-Z0-9_-]+$/.test(key) ? key : `"${escapeTomlString(key)}"`;
 }
 
 function renderMultilineToml(str) {
@@ -21,11 +25,17 @@ export function emitCodex({ agents, mcpServers, rootAgentsMd }) {
   ];
 
   for (const srv of mcpServers) {
-    configLines.push(`[mcp_servers.${srv.name}]`);
+    const serverKey = tomlKey(srv.name);
+    configLines.push(`[mcp_servers.${serverKey}]`);
     configLines.push(`command = "${escapeTomlString(srv.command)}"`);
     const argsList = (srv.args || []).map((a) => `"${escapeTomlString(a.replace(/\$\{PROJECT_ROOT\}/g, '.'))}"`).join(', ');
     configLines.push(`args = [${argsList}]`);
     configLines.push('enabled = false');
+    const env = Object.entries(srv.env || {});
+    if (env.length) {
+      configLines.push('', `[mcp_servers.${serverKey}.env]`);
+      for (const [key, value] of env) configLines.push(`${tomlKey(key)} = "${escapeTomlString(value)}"`);
+    }
     configLines.push('');
   }
   files['adapters/codex/.codex/config.toml'] = configLines.join('\n');

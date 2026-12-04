@@ -16,6 +16,15 @@ By policy (`ORG-012` and `workspace.json`), `mcp.defaultEnabled` is `false` and 
 
 ## Personal MCPs Isolated Outside Tracked Adapters
 
+In an installed workspace, copy `mcp/servers.example.json` to
+`mcp/servers.json` and edit its `servers` array. Run
+`node .aiw/core/cli.mjs sync`. Use the file for your client in
+`.aiw/runtime/local-mcp/` and enable each server in the client when needed.
+The local files also include the built-in servers with arguments for this
+installation.
+
+### Source checkout
+
 Define personal or machine-specific MCP servers in gitignored `workspace.local.json` under `mcp.servers` (keeping `default_enabled: false`). When you run `node core/cli.mjs sync`:
 - Tracked files in `adapters/*` and `maps/mcp-servers.xml` include **only** the three `core` servers.
 - Personal servers from `workspace.local.json` are written exclusively to gitignored `.agents/local-mcp/` (and cleaned up automatically if removed from `workspace.local.json`).
@@ -36,7 +45,7 @@ Running `sync` generates client configurations under `adapters/` (tracked by `ad
 On-demand maps let agents discover workspace capabilities without loading all files upfront:
 - `maps/workspace.xml` — Entrypoints, enabled harnesses, and links to sibling maps.
 - `maps/mcp-servers.xml` — Core MCP servers, transports, and tool names.
-- `maps/external-sources.xml` — Approved third-party sources (`mode="manual-pull-only"`).
+- `maps/external-sources.xml` — Manual-source policy. Use `scan --json` for the local repository inventory.
 
 > **Per-client setup and known gaps:** For the machine installation steps (`sync`, global `wire`, and uninstall), see [`installing-on-your-machine.md`](installing-on-your-machine.md). For the configuration of each client, see [`harnesses/README.md`](harnesses/README.md). Client guides: [Antigravity](harnesses/antigravity.md), [Claude Code](harnesses/claude-code.md), [Codex](harnesses/codex.md), [OpenCode V2](harnesses/opencode.md), [`dsh`](harnesses/dsh.md), and [ChatGPT Desktop](harnesses/chatgpt.md).
 >

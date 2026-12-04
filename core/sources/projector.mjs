@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_IGNORE_DIRS, ensureWithinRoot, exists, readJson, readTextLF, toPosix, writeJsonLF } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import {
   applyManagedCopy,
   checkManagedCopy,
@@ -18,10 +19,10 @@ import { scanSecretsInTarget } from '../security/scanner.mjs';
 export const MANAGED_SKILLS_MANIFEST = '.aiw-managed-skills.json';
 const SYMLINK_HARNESSES = ['antigravity', 'claude-code', 'codex', 'opencode', 'chatgpt'];
 
-function mountPaths(root, enabledHarnesses = SYMLINK_HARNESSES) {
+function mountPaths(workspaceRoot, systemRoot, enabledHarnesses = SYMLINK_HARNESSES) {
   return [
-    path.join(root, '.agents', 'skills'),
-    ...SYMLINK_HARNESSES.filter((h) => enabledHarnesses.includes(h)).map((h) => path.join(root, 'adapters', h, 'skills'))
+    path.join(workspaceRoot, '.agents', 'skills'),
+    ...SYMLINK_HARNESSES.filter((h) => enabledHarnesses.includes(h)).map((h) => path.join(systemRoot, 'adapters', h, 'skills'))
   ];
 }
 
@@ -52,7 +53,7 @@ async function readManifestEntries(manifestPath) {
 }
 
 export async function detachLegacyExternalSkillLinks(root, enabledHarnesses) {
-  for (const mount of mountPaths(root, enabledHarnesses)) {
+  for (const mount of mountPaths(root, root, enabledHarnesses)) {
     if (!(await lstatIfPresent(mount))?.isDirectory()) continue;
     ensureWithinRoot(root, mount);
     const entries = await readManifestEntries(path.join(mount, MANAGED_SKILLS_MANIFEST));
@@ -122,8 +123,8 @@ async function readSkillInventory(dirPath) {
   return files;
 }
 
-async function projectMountDir(mountDir, desiredSkills, { root, copy, platform, check = false }) {
-  const legacyCoreSkillsDir = path.join(root, 'skills');
+async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy, platform, check = false }) {
+  const legacyCoreSkillsDir = path.join(systemRoot, 'skills');
   ensureWithinRoot(root, path.dirname(mountDir));
   if (await ensureMountDirectory(mountDir, legacyCoreSkillsDir, check)) return;
 
@@ -281,10 +282,10 @@ export async function projectSkillLinks(projectRoot, {
   coreSkillSlugs = null,
   disableSkills = false
 } = {}) {
-  const root = path.resolve(projectRoot);
+  const { workspaceRoot: root, systemRoot, installed } = resolveWorkspacePaths(projectRoot);
   let desiredSkills = [];
   if (!disableSkills) {
-    const coreSkills = await loadCoreSkillDirs(root);
+    const coreSkills = await loadCoreSkillDirs(systemRoot);
     if (Array.isArray(coreSkillSlugs)) {
       const allowed = new Set(coreSkillSlugs);
       desiredSkills = coreSkills.filter((s) => allowed.has(s.slug));
@@ -298,14 +299,18 @@ export async function projectSkillLinks(projectRoot, {
     for (const [index, skill] of externalSkills.entries()) {
       desiredSkills.push(await snapshotExternalSkill(root, stagingDir, skill, index));
     }
-    const mounts = mountPaths(root, enabledHarnesses);
-    const options = { root, copy, platform };
-    for (const mount of mounts) {
-      await projectMountDir(mount, desiredSkills, { ...options, check: true });
+    const mounts = mountPaths(root, systemRoot, enabledHarnesses).map((dir) => [dir, desiredSkills]);
+    if (installed && enabledHarnesses?.includes('dsh')) {
+      // DSH already has the system skills as generated presets.
+      mounts.push([path.join(systemRoot, 'adapters', 'dsh', 'skills'), desiredSkills.filter((skill) => skill.snapshotPath)]);
+    }
+    const options = { root, systemRoot, copy, platform };
+    for (const [mount, skills] of mounts) {
+      await projectMountDir(mount, skills, { ...options, check: true });
     }
     const results = [];
-    for (const mount of mounts) {
-      results.push(await projectMountDir(mount, desiredSkills, options));
+    for (const [mount, skills] of mounts) {
+      results.push(await projectMountDir(mount, skills, options));
     }
     return results;
   } finally {

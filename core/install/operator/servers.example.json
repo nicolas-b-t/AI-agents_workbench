@@ -1,0 +1,13 @@
+{
+  "servers": [
+    {
+      "name": "example-server",
+      "description": "Replace this entry with the setup from your MCP provider.",
+      "transport": "stdio",
+      "default_enabled": false,
+      "command": "node",
+      "args": ["path-to-your-server.mjs"],
+      "env": {}
+    }
+  ]
+}

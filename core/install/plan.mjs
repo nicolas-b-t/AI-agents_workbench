@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { readJson } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths, SYSTEM_DIR } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { MODULE_DEFINITIONS } from '../modules/registry.mjs';
 import { listPayloadFiles } from './manifest.mjs';
@@ -55,7 +56,7 @@ function sameSet(left, right) {
 
 async function inspectDestination(destination) {
   try {
-    const stat = await fs.stat(destination);
+    const stat = await fs.lstat(destination);
     if (!stat.isDirectory()) {
       throw new Error(`Destination exists and is not a directory: ${destination}`);
     }
@@ -64,6 +65,17 @@ async function inspectDestination(destination) {
   } catch (err) {
     if (err?.code === 'ENOENT') return { exists: false, empty: true };
     throw err;
+  }
+}
+
+export async function requireEmptyDestination(destination) {
+  const inspected = await inspectDestination(destination);
+  if (inspected.exists && !inspected.empty) {
+    const error = new Error(
+      `Destination is not empty: ${destination}. Choose an empty folder and copy your files after setup.`
+    );
+    error.code = 'DEST_NOT_EMPTY';
+    throw error;
   }
 }
 
@@ -79,28 +91,24 @@ export async function buildInstallPlan(sourceRoot, {
   globalConfigPath,
   homeDir
 } = {}) {
-  const source = path.resolve(sourceRoot);
+  const { systemRoot: source, workspaceRoot } = resolveWorkspacePaths(sourceRoot);
   const destination = path.resolve(expandHome(dest || defaultDestination(source)));
 
-  if (destination.toLowerCase() === source.toLowerCase()) {
+  if (merge) {
+    throw new Error('--merge has been retired. Choose an empty installation folder and copy your files after setup.');
+  }
+  if (destination.toLowerCase() === workspaceRoot.toLowerCase()) {
     throw new Error('The destination cannot be the installer source folder');
   }
-  if (isInside(source, destination)) {
+  if (isInside(workspaceRoot, destination)) {
     throw new Error('The destination cannot be inside the installer source folder');
   }
-  if (isInside(destination, source)) {
+  if (isInside(destination, workspaceRoot)) {
     throw new Error('The destination cannot contain the installer source folder');
   }
 
-  const inspected = await inspectDestination(destination);
-  if (inspected.exists && !inspected.empty && !merge) {
-    const error = new Error(
-      `Destination is not empty: ${destination}. Choose another folder or pass --merge to add files without overwriting.`
-    );
-    error.code = 'DEST_NOT_EMPTY';
-    throw error;
-  }
-
+  await requireEmptyDestination(destination);
+  const systemRoot = path.join(destination, SYSTEM_DIR);
   const selectedHarnesses = normalizeHarnesses(harnesses);
   const payload = await listPayloadFiles(source);
   const sourcePackage = await readJson(path.join(source, 'package.json'));
@@ -127,24 +135,21 @@ export async function buildInstallPlan(sourceRoot, {
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const sourceLog = path.join(source, 'tmp', 'install', `install-${stamp}.log`);
-  const destLog = path.join(destination, 'tmp', 'install.log');
+  const destLog = path.join(systemRoot, 'tmp', 'install.log');
   const warnings = [];
-  if (inspected.exists && !inspected.empty && merge) {
-    warnings.push('Destination is not empty; merge mode keeps existing files.');
-  }
   if (selectedHarnesses.length === 0) {
     warnings.push('No harness selected; the workspace will keep the full tracked adapter baseline.');
   }
   if (harnessesChanged) {
-    warnings.push('Harness selection is stored in gitignored workspace.local.json; workspace.json stays the full baseline.');
+    warnings.push('Harness selection is stored in .aiw/workspace.local.json.');
   }
 
   return {
     source,
     dest: destination,
+    systemRoot,
     name: workspace?.name || sourcePackage?.name || WORKSPACE_NAME,
     version: workspace?.version || sourcePackage?.version || null,
-    merge,
     copyLinks,
     harnesses: selectedHarnesses,
     harnessesChanged,

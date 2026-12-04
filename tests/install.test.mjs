@@ -107,21 +107,24 @@ test('harness subset writes workspace.local.json and keeps the full tracked base
     assert.equal(result.localConfig.written, true);
     assert.equal(result.linkCli, null);
 
-    const workspace = await readJson(path.join(dest, 'workspace.json'));
+    const workspace = await readJson(path.join(dest, '.aiw', 'workspace.json'));
     assert.equal(workspace.harnesses.enabled.length, TARGET_HARNESSES.length);
     assert.deepEqual([...workspace.harnesses.enabled].sort(), [...TARGET_HARNESSES].sort());
 
-    const local = await readJson(path.join(dest, 'workspace.local.json'));
+    const local = await readJson(path.join(dest, '.aiw', 'workspace.local.json'));
     assert.deepEqual(local.modules.harnesses.enabled, ['codex']);
     if (process.platform !== 'win32') {
-      const mode = (await fs.stat(path.join(dest, 'workspace.local.json'))).mode & 0o777;
+      const mode = (await fs.stat(path.join(dest, '.aiw', 'workspace.local.json'))).mode & 0o777;
       assert.equal(mode, 0o600);
     }
 
-    assert.ok(await exists(path.join(dest, 'adapters', 'codex', '.codex', 'config.toml')));
-    assert.ok(await exists(path.join(dest, 'adapters', 'opencode', 'opencode.json')));
+    assert.ok(await exists(path.join(dest, '.aiw', 'adapters', 'codex', '.codex', 'config.toml')));
+    assert.ok(await exists(path.join(dest, '.aiw', 'adapters', 'opencode', 'opencode.json')));
     assert.ok(await exists(path.join(dest, '.agents', 'skills')));
-    assert.ok(await exists(path.join(dest, '.agents', 'runtime-config.json')));
+    assert.ok(await exists(path.join(dest, '.aiw', 'runtime', 'runtime-config.json')));
+    assert.deepEqual((await fs.readdir(dest)).sort(), [
+      '.agents', '.aiw', '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'README.md', 'mcp', 'projects', 'resources', 'skills'
+    ]);
 
     const check = await syncWorkspace(dest, { check: true });
     assert.equal(check.ok, true, JSON.stringify(check.diffs));
@@ -142,17 +145,17 @@ test('full baseline selection writes no local override', async () => {
     assert.equal(result.ok, true);
     assert.equal(result.applied, true);
     assert.equal(result.localConfig.written, false);
-    assert.equal(await exists(path.join(dest, 'workspace.local.json')), false);
-    assert.equal(await exists(path.join(dest, '.agents', 'runtime-config.json')), false);
+    assert.equal(await exists(path.join(dest, '.aiw', 'workspace.local.json')), false);
+    assert.equal(await exists(path.join(dest, '.aiw', 'runtime', 'runtime-config.json')), false);
 
-    const workspace = await readJson(path.join(dest, 'workspace.json'));
+    const workspace = await readJson(path.join(dest, '.aiw', 'workspace.json'));
     assert.equal(workspace.harnesses.enabled.length, TARGET_HARNESSES.length);
   } finally {
     await cleanup(dest);
   }
 });
 
-test('non-empty destination refuses without merge and preserves files with merge', async () => {
+test('nonempty destinations and the retired merge flag leave existing files intact', async () => {
   const dest = await tempDir();
   try {
     await fs.writeFile(path.join(dest, 'keep.txt'), 'keep me\n', 'utf8');
@@ -161,16 +164,11 @@ test('non-empty destination refuses without merge and preserves files with merge
       /not empty/i
     );
 
-    const result = await install({
-      dest,
-      yes: true,
-      harnesses: ['codex'],
-      merge: true,
-      json: true
-    });
-    assert.equal(result.ok, true, JSON.stringify(result.verification?.checks ?? []));
+    const result = spawnSync(process.execPath, [CLI, 'install', '--dest', dest, '--yes', '--merge'], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--merge has been retired.*empty installation folder/);
     assert.equal(await readTextLF(path.join(dest, 'keep.txt')), 'keep me\n');
-    assert.ok(await exists(path.join(dest, 'AGENTS.md')));
+    assert.deepEqual(await fs.readdir(dest), ['keep.txt']);
   } finally {
     await cleanup(dest);
   }
@@ -264,7 +262,8 @@ test('CLI exposes install and returns a JSON plan', async () => {
   try {
     const help = spawnSync(process.execPath, [CLI, '--help'], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(help.status, 0);
-    assert.match(help.stdout, /node core\/cli\.mjs install/);
+    const prefix = await exists(path.join(ROOT, 'layout.json')) ? '.aiw/' : '';
+    assert.ok(help.stdout.includes(`node ${prefix}core/cli.mjs install`));
 
     const packageInfo = await readJson(path.join(ROOT, 'package.json'));
     const version = spawnSync(process.execPath, [CLI, '--version'], { cwd: ROOT, encoding: 'utf8' });
@@ -343,7 +342,7 @@ test(
         json: true,
         verify: 'full'
       });
-      assert.equal(result.ok, true);
+      assert.equal(result.ok, true, JSON.stringify(result.verification?.checks.filter((check) => !check.ok), null, 2));
       assert.equal(result.verification.ok, true);
       assert.ok(result.verification.checks.some((check) => check.name === 'sync --check reports zero drift'));
       assert.ok(result.verification.checks.some((check) => check.name === 'audit --strict passes'));

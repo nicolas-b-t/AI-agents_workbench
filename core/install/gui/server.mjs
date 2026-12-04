@@ -2,6 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { resolveWorkspacePaths } from '../../lib/workspace-paths.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TARGET_HARNESSES } from '../../compiler/capabilities.mjs';
@@ -114,7 +115,7 @@ function summarizePlan(plan) {
 function buildCommands(plan, verify) {
   const commands = [
     { label: 'Copy template', command: `${plan.payloadTotal} files to ${plan.dest}` },
-    { label: 'Generate adapters and maps', command: 'node core/cli.mjs sync' }
+    { label: 'Generate adapters and maps', command: 'node .aiw/core/cli.mjs sync' }
   ];
   if (verify !== 'none') commands.push({ label: 'Verify installation', command: `verification: ${verify}` });
   if (plan.globalConfig) commands.push({ label: 'Global config', command: 'node core/cli.mjs config init --global' });
@@ -162,7 +163,6 @@ async function detectState(sourceRoot, homeDir) {
     defaults: {
       harnesses: detected.length > 0 ? detected : [...TARGET_HARNESSES],
       copyLinks: false,
-      merge: false,
       wire: false,
       wireCopy: false,
       globalConfig: false,
@@ -257,7 +257,8 @@ function openFolder(folder) {
 }
 
 export async function startGuiServer(options = {}) {
-  const sourceRoot = path.resolve(options.sourceRoot ?? path.resolve(HERE, '..', '..', '..'));
+  const { systemRoot: sourceRoot } = resolveWorkspacePaths(options.sourceRoot ?? path.resolve(HERE, '..', '..', '..'));
+  const revealFolder = options.openFolder ?? openFolder;
   const homeDir = options.homeDir;
   const port = Number.isInteger(options.port) ? options.port : 0;
   const idleMs = options.idleMs ?? 30 * 60 * 1000;
@@ -459,6 +460,10 @@ export async function startGuiServer(options = {}) {
         if (current.status !== 'running') return;
         current.status = 'done';
         current.result = result;
+        if (result.ok) {
+          const opened = revealFolder(result.dest);
+          if (!opened.ok) emit({ type: 'log', level: 'warn', message: `Open the workspace from the result panel: ${opened.reason}` });
+        }
         emit({ type: 'done', ok: result.ok, dest: result.dest, logPaths: result.logs?.written ?? [] });
       }).catch((error) => {
         if (current.status !== 'running') return;
@@ -594,9 +599,9 @@ export async function startGuiServer(options = {}) {
       const raw = String(body.path ?? '');
       const folder = path.resolve(raw);
       const isAbsolute = path.isAbsolute(raw);
-      const exists = isAbsolute ? await fs.stat(folder).then(() => true).catch(() => false) : false;
+      const exists = isAbsolute ? await fs.stat(folder).then((stat) => stat.isDirectory()).catch(() => false) : false;
       if (!exists) return json(res, 400, { ok: false, message: 'Folder does not exist' });
-      return json(res, 200, openFolder(folder));
+      return json(res, 200, revealFolder(folder));
     }
 
     if (req.method === 'POST' && url.pathname === '/api/shutdown') {

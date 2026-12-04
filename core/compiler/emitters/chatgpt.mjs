@@ -16,12 +16,13 @@ export function emitChatgpt({ workspaceConfig, mcpServers, rootAgentsMd }) {
 
   files['adapters/chatgpt/AGENTS.md'] = rootAgentsMd;
 
-  const mcpEntries = {};
+  const mcpEntries = Object.create(null);
   for (const srv of mcpServers) {
     mcpEntries[srv.name] = {
       type: 'stdio',
       command: srv.command,
       args: (srv.args || []).map((a) => a.replace(/\$\{PROJECT_ROOT\}/g, '.')),
+      ...(Object.keys(srv.env || {}).length ? { env: srv.env } : {}),
       disabled: true,
       note: 'Requires ChatGPT Desktop local executor'
     };

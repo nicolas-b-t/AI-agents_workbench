@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
@@ -74,7 +74,10 @@ async function maybeInstallGit(ui, detection, options, interactive) {
 }
 
 export async function installWorkspace(sourceRoot, options = {}) {
-  const source = path.resolve(sourceRoot);
+  const { systemRoot: source } = resolveWorkspacePaths(sourceRoot);
+  if (options.merge) {
+    throw new Error('--merge has been retired. Choose an empty installation folder and copy your files after setup.');
+  }
   const interactive =
     !options.yes && !options.json && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
   const ui = options.json ? SILENT : createPrompt({ interactive });
@@ -129,7 +132,6 @@ export async function installWorkspace(sourceRoot, options = {}) {
     });
   }
 
-  let merge = Boolean(options.merge);
   let plan;
   for (;;) {
     try {
@@ -137,7 +139,6 @@ export async function installWorkspace(sourceRoot, options = {}) {
         dest,
         harnesses,
         copyLinks: Boolean(options.copyLinks),
-        merge,
         wire: Boolean(options.wire),
         wireCopy: Boolean(options.wireCopy),
         globalConfig: Boolean(options.globalConfig),
@@ -147,18 +148,12 @@ export async function installWorkspace(sourceRoot, options = {}) {
       });
       break;
     } catch (err) {
-      if (err?.code === 'DEST_NOT_EMPTY' && interactive && !merge) {
-        ui.warn(err.message);
-        const wantsMerge = await ui.confirm({
-          message: 'Add files to this folder without overwriting existing files?',
-          defaultValue: false
-        });
-        if (wantsMerge) {
-          merge = true;
-          continue;
-        }
-      }
-      throw err;
+      if (err?.code !== 'DEST_NOT_EMPTY' || !interactive) throw err;
+      ui.warn(err.message);
+      dest = await ui.text({
+        message: 'Empty installation folder',
+        validate: (value) => (value.trim() ? null : 'Enter a path.')
+      });
     }
   }
 
@@ -197,7 +192,7 @@ export async function installWorkspace(sourceRoot, options = {}) {
     ui.review([
       `Destination: ${plan.dest}`,
       `Harnesses: ${plan.harnesses.join(', ') || '(none)'}`,
-      `Local override: ${plan.localConfig ? 'workspace.local.json' : 'baseline (no override)'}`,
+      `Local override: ${plan.localConfig ? '.aiw/workspace.local.json' : 'baseline (no override)'}`,
       `Modules: ${plan.modules.map((module) => module.id).join(', ')} (baseline)`,
       `Standards: ${plan.baselineStandards.join(', ')} (fixed)`,
       `Payload: ${plan.payloadTotal} files`,

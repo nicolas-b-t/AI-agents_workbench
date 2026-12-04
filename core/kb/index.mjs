@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ensureWithinRoot, exists, normalizeLF, readJson } from '../lib/fs-utils.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 
 const DEFAULT_MAX_EXCERPT_BYTES = 4096;
 const HARD_CAP_EXCERPT_BYTES = 16384;
@@ -38,14 +39,14 @@ function scoreEntry(entry, tokens) {
 }
 
 async function* iterateCatalogSources(projectRoot, { source, ...options } = {}) {
-  const root = path.resolve(projectRoot);
+  const { workspaceRoot: root, systemRoot, knowledgeDir } = resolveWorkspacePaths(projectRoot);
   const effective = await loadEffectiveConfig(root, options);
   const kbModule = effective.modules.kb;
   if (kbModule.enabled === false) return;
 
   const catalogs = [
-    { sourceName: 'demo-kb', path: './demo-kb/catalog.json', enabled: kbModule.demoCatalog },
-    { sourceName: 'my-knowledge', path: './my-knowledge/catalog.json', enabled: kbModule.userCatalog },
+    { sourceName: 'demo-kb', path: path.join(systemRoot, 'demo-kb', 'catalog.json'), enabled: kbModule.demoCatalog },
+    { sourceName: 'my-knowledge', path: path.join(knowledgeDir, 'catalog.json'), enabled: kbModule.userCatalog },
     ...effective.extraCatalogs.map((catalogPath) => ({ path: catalogPath }))
   ];
   const seenPaths = new Set();

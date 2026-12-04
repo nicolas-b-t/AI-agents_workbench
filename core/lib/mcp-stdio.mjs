@@ -1,6 +1,7 @@
 import readline from 'node:readline';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import { resolveWorkspacePaths } from './workspace-paths.mjs';
 
 export function parseMcpCliArgs(argv = process.argv.slice(2)) {
   let projectRoot = process.env.AIW_PROJECT_ROOT || '';
@@ -19,7 +20,7 @@ export function parseMcpCliArgs(argv = process.argv.slice(2)) {
   if (!fsSync.existsSync(resolved) || !fsSync.statSync(resolved).isDirectory()) {
     throw new Error(`Invalid --project-root directory: ${resolved}`);
   }
-  return { projectRoot: resolved };
+  return { projectRoot: resolveWorkspacePaths(resolved).workspaceRoot };
 }
 
 export function startMcpServer({

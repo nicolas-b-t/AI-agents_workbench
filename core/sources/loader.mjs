@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { exists, readJson, readTextLF, toPosix, walkFiles } from '../lib/fs-utils.mjs';
+import { ensureWithinRoot, exists, readJson, readTextLF, toPosix, walkFiles } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { parseFrontmatter } from '../lib/frontmatter.mjs';
 import { scanSecretsInTarget } from '../security/scanner.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
@@ -68,7 +69,7 @@ async function loadAgentsFromDir(agentsDir, origin = 'core') {
 }
 
 export async function loadFirstPartyAssets(projectRoot) {
-  const root = path.resolve(projectRoot);
+  const { systemRoot: root } = resolveWorkspacePaths(projectRoot);
   const workspaceConfig = await readJson(path.join(root, 'workspace.json'));
   const wsModules = resolveModulesState({ workspaceConfig });
 
@@ -111,9 +112,9 @@ export async function loadFirstPartyAssets(projectRoot) {
   };
 }
 
-export async function loadLocalMcpServers(projectRoot, options = {}) {
-  const effective = await loadEffectiveConfig(projectRoot, options);
-  return effective.localMcpServers;
+export async function loadPersonalSkills(projectRoot) {
+  const { installed, workspaceRoot } = resolveWorkspacePaths(projectRoot);
+  return installed ? loadSkillsFromDir(ensureWithinRoot(workspaceRoot, 'skills'), 'user-local') : [];
 }
 
 function readGitHeadShort(repoDir) {
@@ -133,7 +134,7 @@ export async function scanExternalSources(projectRoot, {
   homeDir,
   ignoreGlobal = false
 } = {}) {
-  const root = path.resolve(projectRoot);
+  const { workspaceRoot: root, systemRoot, installed, reposDir, overridesDir } = resolveWorkspacePaths(projectRoot);
   let repoCfg = null;
   if (respectModules) {
     const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
@@ -157,8 +158,8 @@ export async function scanExternalSources(projectRoot, {
   const coreSkillNames = new Set(coreSkills.flatMap((s) => [s.slug, s.name]));
   const coreAgentNames = new Set(coreAgents.flatMap((a) => [a.slug, a.name]));
 
-  const sourcesDir = path.join(root, 'sources');
-  const overridesDir = path.join(root, 'overrides');
+  const sourcesDir = ensureWithinRoot(root, reposDir);
+  const overrideRoots = installed ? [path.join(systemRoot, 'overrides'), overridesDir] : [overridesDir];
   const repos = [];
   const collisions = [];
   const securityFindings = [];
@@ -177,7 +178,8 @@ export async function scanExternalSources(projectRoot, {
       const repoPath = path.join(sourcesDir, repoName);
 
       // Post-pull security scan (SEC-001..003) + symlink check
-      const sec = await scanSecretsInTarget(root, `sources/${repoName}`);
+      const relativeRepo = `${reposDir}/${repoName}`;
+      const sec = await scanSecretsInTarget(root, relativeRepo);
       securityFindings.push(...sec.findings);
 
       const walked = await walkFiles(repoPath, { includeSymlinks: true });
@@ -186,7 +188,7 @@ export async function scanExternalSources(projectRoot, {
         securityFindings.push({
           ruleId: 'SEC-SYMLINK',
           severity: 'high',
-          file: `sources/${repoName}/${sym.relPath}`,
+          file: `${relativeRepo}/${sym.relPath}`,
           line: 1,
           description: 'Symlink found inside untrusted external source directory'
         });
@@ -227,8 +229,8 @@ export async function scanExternalSources(projectRoot, {
 
       repos.push({
         name: repoName,
-        path: `sources/${repoName}`,
-        gitHead: readGitHeadShort(repoPath),
+        path: relativeRepo,
+        gitHead: await exists(path.join(repoPath, '.git')) ? readGitHeadShort(repoPath) : null,
         skills: uniqueSkills,
         agents: extAgents,
         quarantined: sec.findings.length > 0 || symlinks.length > 0 || collisions.some((c) => c.repo === repoName)
@@ -238,32 +240,36 @@ export async function scanExternalSources(projectRoot, {
 
   // Validate overrides/ follow Copy-Before-Modify (UPSTREAM.md required per overridden item)
   const validOverrides = [];
-  if (await exists(overridesDir)) {
-    const repoEntries = await fs.readdir(overridesDir, { withFileTypes: true });
+  for (const overrideRoot of overrideRoots) {
+    const absoluteOverrides = ensureWithinRoot(root, overrideRoot);
+    if (!(await exists(absoluteOverrides))) continue;
+    const relativeOverrides = toPosix(path.relative(root, absoluteOverrides));
+    const repoEntries = await fs.readdir(absoluteOverrides, { withFileTypes: true });
     repoEntries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     const overrideRepoDirs = repoEntries.filter((e) => e.isDirectory());
     const selectedOverrideRepos = repoCfg
       ? filterByIncludeExclude(overrideRepoDirs, (e) => e.name, repoCfg)
       : overrideRepoDirs;
     for (const repoEntry of selectedOverrideRepos) {
-      const repoOverrideDir = path.join(overridesDir, repoEntry.name);
+      const repoOverrideDir = path.join(absoluteOverrides, repoEntry.name);
       const itemEntries = await fs.readdir(repoOverrideDir, { withFileTypes: true });
       itemEntries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
       for (const itemEntry of itemEntries) {
         if (!itemEntry.isDirectory()) continue;
         const itemDir = path.join(repoOverrideDir, itemEntry.name);
+        const relativeItem = `${relativeOverrides}/${repoEntry.name}/${itemEntry.name}`;
         const upstreamMd = path.join(itemDir, 'UPSTREAM.md');
         if (!(await exists(upstreamMd))) {
           overrideIssues.push({
             repo: repoEntry.name,
             item: itemEntry.name,
-            path: `overrides/${repoEntry.name}/${itemEntry.name}`,
+            path: relativeItem,
             reason: 'Missing required UPSTREAM.md provenance file (ORG-016)'
           });
           continue;
         }
 
-        const ovSec = await scanSecretsInTarget(root, `overrides/${repoEntry.name}/${itemEntry.name}`);
+        const ovSec = await scanSecretsInTarget(root, relativeItem);
         securityFindings.push(...ovSec.findings);
         if (ovSec.findings.length > 0) continue;
 
@@ -276,7 +282,7 @@ export async function scanExternalSources(projectRoot, {
           if (coreSkillNames.has(slug) || coreSkillNames.has(name)) {
             collisions.push({
               type: 'skill',
-              repo: `overrides/${repoEntry.name}`,
+              repo: `${relativeOverrides}/${repoEntry.name}`,
               name,
               slug,
               path: toPosix(path.relative(root, itemDir)),

@@ -2,6 +2,10 @@
 
 This installation needs no npm packages, no account, and no background service. A machine installation has four steps. Place the repository locally. Run `sync` to generate the client files. Optionally, wire the skills to your home profile (`wire`). Configure the AI harness that you use.
 
+For an installed workspace, read its root `README.md` for the operator
+folders. Use `node .aiw/core/cli.mjs` for commands shown below. See the
+[installer guide](installer.md#installed-workspace) for installed paths.
+
 ## Prerequisites (Windows, macOS, Linux)
 
 - **Node.js `>=22`**: Verify with `node --version`. If absent or below major version 22, install or select Node.js 22+, reopen your terminal, and verify again.
@@ -21,7 +25,7 @@ node install.mjs --dest <new-folder>
 ```
 
 The installer detects Node, Git, and the six harnesses; copies only public
-template files; writes a gitignored `workspace.local.json` when you select a
+template files; writes `.aiw/workspace.local.json` when you select a
 harness subset; runs `sync`; and verifies the result with `sync --check`, the
 strict audit, and the native tests. Global config and `wire` are optional and
 off by default. See the [installer guide](installer.md).
@@ -78,7 +82,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
 `wire` refuses to overwrite unmanaged directories or redirected Codex skill roots without touching your files.
 
 ### Option C: Optional Global `aiw` Command
-[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. The installer can link the **installed workspace** as `aiw`: accept the interactive prompt or pass `--link-cli`. It runs `npm link` in the destination, so `aiw` works from any directory and operates on that workbench. To do it manually, run `npm link` in the installed workspace, not the template. Invoke `node core/cli.mjs` directly if you do not want global npm links.
+[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. Accept the prompt or pass `--link-cli` to link the installed workbench as `aiw`. To link it manually, run `npm link` from the installed `.aiw/` folder. The linked command works from any directory and uses that workbench.
 
 ## Step 4: Optional Global & Machine-Local Configuration
 

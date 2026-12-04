@@ -1,7 +1,7 @@
 {
   "schemaVersion": "kb-catalog/1",
   "name": "my-knowledge-example",
-  "description": "Copy to my-knowledge/catalog.json to index local files. Resolve entry paths from the catalog directory.",
+  "description": "Copy this file to catalog.json to index your files. Set each entry path relative to the catalog directory.",
   "entries": [
     {
       "id": "USER-001",

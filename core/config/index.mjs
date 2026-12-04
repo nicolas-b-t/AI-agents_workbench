@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
-import { exists, readJson, writePrivateJsonLF } from '../lib/fs-utils.mjs';
+import { ensureWithinRoot, exists, readJson, writePrivateJsonLF } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import {
   getModuleDefinition,
@@ -95,16 +96,40 @@ function normalizeLocalMcpServer(srv) {
   };
 }
 
-function mergeLocalMcpServers(globalConfig, localConfig, mcpModuleState) {
+function validatePersonalMcp(config) {
+  if (config === null) return;
+  if (!Array.isArray(config.servers)) throw new Error('Expected a servers array in mcp/servers.json');
+  const names = new Set();
+  for (const [index, server] of config.servers.entries()) {
+    const location = `mcp/servers.json: servers[${index}]`;
+    if (typeof server?.name !== 'string' || !server.name.trim() ||
+        typeof server.command !== 'string' || !server.command.trim()) {
+      throw new Error(`${location} requires a name and command`);
+    }
+    if (names.has(server.name)) throw new Error(`${location} repeats the server name "${server.name}"`);
+    names.add(server.name);
+    if (server.args !== undefined && (!Array.isArray(server.args) || !server.args.every((arg) => typeof arg === 'string'))) {
+      throw new Error(`${location} requires an array of strings for args`);
+    }
+    if (server.env !== undefined && (!server.env || typeof server.env !== 'object' ||
+        Array.isArray(server.env) || !Object.values(server.env).every((value) => typeof value === 'string'))) {
+      throw new Error(`${location} requires an object with string values for env`);
+    }
+  }
+}
+
+function mergeLocalMcpServers(globalConfig, localConfig, personalConfig, mcpModuleState, installed) {
   if (mcpModuleState?.enabled === false) {
     return [];
   }
   const byName = new Map();
-  for (const cfg of [globalConfig, localConfig]) {
+  for (const cfg of [globalConfig, localConfig, personalConfig]) {
     const servers = Array.isArray(cfg?.mcp?.servers) ? cfg.mcp.servers : [];
     for (const srv of servers) {
       if (!srv?.name || !srv?.command) continue;
-      byName.set(srv.name, normalizeLocalMcpServer(srv));
+      const server = normalizeLocalMcpServer(srv);
+      if (installed) server.default_enabled = false;
+      byName.set(srv.name, server);
     }
   }
   const serverToggles = mcpModuleState?.servers || {};
@@ -116,13 +141,13 @@ export async function loadEffectiveConfig(projectRoot, {
   homeDir,
   ignoreGlobal = false
 } = {}) {
-  const root = path.resolve(projectRoot);
+  const { installed, workspaceRoot, systemRoot, localConfig: localPath } = resolveWorkspacePaths(projectRoot);
   const resolvedGlobalPath = resolveGlobalConfigPath({ globalConfigPath, homeDir });
   const skipGlobal = Boolean(ignoreGlobal) || process.env.AIW_IGNORE_GLOBAL_CONFIG === '1';
 
-  const workspaceConfig = (await readOptionalJson(path.join(root, 'workspace.json'))) || {};
+  const workspaceConfig = (await readOptionalJson(path.join(systemRoot, 'workspace.json'))) || {};
   const globalConfig = skipGlobal ? null : await readOptionalJson(resolvedGlobalPath);
-  const localConfig = await readOptionalJson(path.join(root, 'workspace.local.json'));
+  const localConfig = await readOptionalJson(ensureWithinRoot(systemRoot, localPath));
 
   const modules = resolveModulesState({
     workspaceConfig,
@@ -132,8 +157,14 @@ export async function loadEffectiveConfig(projectRoot, {
 
   const effectiveHarnesses = resolveEffectiveHarnesses(workspaceConfig, globalConfig, localConfig, modules);
   const extraCatalogs = mergeExtraCatalogs(workspaceConfig, globalConfig, localConfig);
-  const localMcpServers = mergeLocalMcpServers(globalConfig, localConfig, modules.mcp);
-  const hasUserOverrides = cfgHasOverrides(globalConfig) || cfgHasOverrides(localConfig);
+  const personalConfig = installed && modules.mcp.enabled !== false
+    ? await readOptionalJson(ensureWithinRoot(workspaceRoot, 'mcp/servers.json'))
+    : null;
+  validatePersonalMcp(personalConfig);
+  const localMcpServers = mergeLocalMcpServers(
+    globalConfig, localConfig, { mcp: personalConfig }, modules.mcp, installed
+  );
+  const hasUserOverrides = cfgHasOverrides(globalConfig) || cfgHasOverrides(localConfig) || localMcpServers.length > 0;
 
   return {
     workspaceConfig,
@@ -191,10 +222,10 @@ export async function initConfigFile(projectRoot, {
   if (scope !== 'global' && scope !== 'local') {
     throw new Error(`Invalid config scope "${scope}": expected "global" or "local"`);
   }
-  const root = path.resolve(projectRoot);
+  const { systemRoot, localConfig } = resolveWorkspacePaths(projectRoot);
   const targetPath = scope === 'global'
     ? resolveGlobalConfigPath({ globalConfigPath, homeDir })
-    : path.join(root, 'workspace.local.json');
+    : ensureWithinRoot(systemRoot, localConfig);
 
   const alreadyExists = await exists(targetPath);
   if (alreadyExists && !force) {
@@ -228,10 +259,10 @@ export async function setModuleEnabled(projectRoot, moduleId, enabled, {
     throw new Error(`Invalid config scope "${scope}": expected "global" or "local"`);
   }
 
-  const root = path.resolve(projectRoot);
+  const { systemRoot, localConfig } = resolveWorkspacePaths(projectRoot);
   const configPath = scope === 'global'
     ? resolveGlobalConfigPath({ globalConfigPath, homeDir })
-    : path.join(root, 'workspace.local.json');
+    : ensureWithinRoot(systemRoot, localConfig);
 
   const existing = await readOptionalJson(configPath);
   const cfg = existing && typeof existing === 'object'
@@ -250,7 +281,7 @@ export async function setModuleEnabled(projectRoot, moduleId, enabled, {
   };
 
   await writePrivateJsonLF(configPath, cfg);
-  const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir });
+  const effective = await loadEffectiveConfig(projectRoot, { globalConfigPath, homeDir });
 
   return {
     moduleId,

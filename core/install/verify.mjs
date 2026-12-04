@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exists, readJson, readTextLF, walkFiles } from '../lib/fs-utils.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
 import { runAudit } from '../audit/index.mjs';
@@ -29,15 +30,18 @@ async function runTests(destination) {
   if (testFiles.length === 0) {
     return { ok: false, status: null, detail: 'No tests/*.test.mjs files found' };
   }
+  const env = {
+    ...process.env,
+    AIW_INSTALL_FULL_CHECK: '1',
+    AIW_GLOBAL_CONFIG: path.join(destination, 'tmp', 'install-verify-no-global.json')
+  };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.AIW_IGNORE_GLOBAL_CONFIG;
   const result = spawnSync(process.execPath, ['--test', ...testFiles], {
     cwd: destination,
     encoding: 'utf8',
     timeout: 900000,
-    env: {
-      ...process.env,
-      AIW_INSTALL_FULL_CHECK: '1',
-      AIW_GLOBAL_CONFIG: path.join(destination, 'tmp', 'install-verify-no-global.json')
-    }
+    env
   });
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim();
   return {
@@ -48,10 +52,12 @@ async function runTests(destination) {
 }
 
 export async function verifyInstall(plan, { mode = 'full' } = {}) {
+  const { workspaceRoot, systemRoot, localConfig, installed } = resolveWorkspacePaths(plan.dest);
   const checks = [];
   const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+  add('installed workspace layout resolves', installed && systemRoot === plan.systemRoot);
 
-  const workspacePath = path.join(plan.dest, 'workspace.json');
+  const workspacePath = path.join(systemRoot, 'workspace.json');
   add('workspace.json exists', await exists(workspacePath));
   if (await exists(workspacePath)) {
     try {
@@ -75,7 +81,7 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     }
   }
 
-  const packagePath = path.join(plan.dest, 'package.json');
+  const packagePath = path.join(systemRoot, 'package.json');
   add('package.json exists', await exists(packagePath));
   if (await exists(packagePath)) {
     try {
@@ -87,14 +93,14 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     }
   }
 
-  const agentsPath = path.join(plan.dest, 'AGENTS.md');
+  const agentsPath = path.join(workspaceRoot, 'AGENTS.md');
   add('AGENTS.md exists', await exists(agentsPath));
   if (await exists(agentsPath)) {
     const agents = await readTextLF(agentsPath);
     add('AGENTS.md stays below 1500 bytes', Buffer.byteLength(agents, 'utf8') < 1500, String(Buffer.byteLength(agents, 'utf8')));
     add('AGENTS.md keeps PMBOK and ASD-STE100', /PMBOK/.test(agents) && /ASD-STE100/.test(agents));
   }
-  const claudePath = path.join(plan.dest, 'CLAUDE.md');
+  const claudePath = path.join(workspaceRoot, 'CLAUDE.md');
   add('CLAUDE.md exists', await exists(claudePath));
   if (await exists(claudePath)) {
     add('CLAUDE.md references AGENTS.md', (await readTextLF(claudePath)).trim() === '@AGENTS.md');
@@ -113,39 +119,25 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     'scripts',
     'docs/guides/installer.md'
   ]) {
-    add(`${entry} exists`, await exists(path.join(plan.dest, entry)));
+    add(`.aiw/${entry} exists`, await exists(path.join(systemRoot, entry)));
   }
 
-  for (const entry of ['my-knowledge/README.md', 'my-knowledge/catalog.example.json', 'my-knowledge/files/.gitkeep']) {
-    add(`${entry} exists`, await exists(path.join(plan.dest, entry)));
+  for (const entry of ['README.md', 'mcp/servers.example.json', 'resources/knowledge/catalog.example.json']) {
+    add(`${entry} exists`, await exists(path.join(workspaceRoot, entry)));
   }
-  add('my-knowledge/catalog.json is not created', !(await exists(path.join(plan.dest, 'my-knowledge', 'catalog.json'))));
-  const knowledgeFiles = path.join(plan.dest, 'my-knowledge', 'files');
-  if (await exists(knowledgeFiles)) {
-    const entries = (await fs.readdir(knowledgeFiles)).filter((name) => name !== '.gitkeep');
-    add('my-knowledge/files is empty', entries.length === 0, entries.join(', '));
+  for (const entry of ['projects', 'skills', 'resources/repos', 'resources/overrides', 'resources/knowledge/files']) {
+    const entries = await fs.readdir(path.join(workspaceRoot, entry)).catch(() => null);
+    add(`${entry}/ starts empty`, entries?.length === 0, entries?.join(', '));
   }
-
-  add('sources/README.md exists', await exists(path.join(plan.dest, 'sources', 'README.md')));
-  add('sources/.gitkeep exists', await exists(path.join(plan.dest, 'sources', '.gitkeep')));
-  if (await exists(path.join(plan.dest, 'sources'))) {
-    const entries = (await fs.readdir(path.join(plan.dest, 'sources'))).filter(
-      (name) => name !== 'README.md' && name !== '.gitkeep'
-    );
-    add('sources/ contains no pulled repositories', entries.length === 0, entries.join(', '));
-  }
-
-  add('overrides/README.md exists', await exists(path.join(plan.dest, 'overrides', 'README.md')));
-  add(
-    'references/reference-index.md exists',
-    await exists(path.join(plan.dest, 'references', 'reference-index.md'))
-  );
+  const topLevel = await fs.readdir(workspaceRoot);
+  add('workbench root contains operator folders and entry points', sameSet(topLevel, [
+    '.agents', '.aiw', '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'README.md', 'mcp', 'projects', 'resources', 'skills'
+  ]), topLevel.join(', '));
 
   if (plan.localConfigWritten) {
-    const localPath = path.join(plan.dest, 'workspace.local.json');
-    if (await exists(localPath)) {
+    if (await exists(localConfig)) {
       try {
-        const local = await readJson(localPath);
+        const local = await readJson(localConfig);
         add('workspace.local.json parses', true);
         add(
           'workspace.local.json matches the harness selection',
@@ -157,43 +149,21 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     } else {
       add('workspace.local.json exists', false);
     }
-  } else if (!plan.merge) {
+  } else {
     add(
       'workspace.local.json is absent for a baseline selection',
-      !(await exists(path.join(plan.dest, 'workspace.local.json')))
+      !(await exists(localConfig))
     );
   }
 
-  if (!plan.merge) {
-    for (const entry of [
-      'tracking',
-      'audit',
-      'history',
-      'docs/guides/html',
-      'docs/migration-ai-workspace.md',
-      'docs/resource-installer-plan.md',
-      'report.html',
-      '.git',
-      'node_modules'
-    ]) {
-      add(`${entry} is not copied`, !(await exists(path.join(plan.dest, entry))));
-    }
-    add(
-      'no private reference report is copied',
-      !(await exists(path.join(plan.dest, 'references', 'adherence-report.md')))
-    );
+  const walked = await walkFiles(systemRoot, { includeSymlinks: true });
+  const forbidden = walked.map((item) => item.relPath).filter(isForbiddenDestinationPath);
+  add('no private source paths are copied', forbidden.length === 0, forbidden.slice(0, 5).join(', '));
 
-    const walked = await walkFiles(plan.dest, { includeSymlinks: true });
-    const forbidden = walked
-      .map((item) => item.relPath.replace(/\\/g, '/'))
-      .filter((relPath) => isForbiddenDestinationPath(relPath));
-    add('no private source paths are copied', forbidden.length === 0, forbidden.slice(0, 5).join(', '));
-  }
+  add('.aiw/adapters/ exists after sync', await exists(path.join(systemRoot, 'adapters')));
+  add('.aiw/maps/ exists after sync', await exists(path.join(systemRoot, 'maps')));
 
-  add('adapters/ exists after sync', await exists(path.join(plan.dest, 'adapters')));
-  add('maps/ exists after sync', await exists(path.join(plan.dest, 'maps')));
-
-  const syncCheck = await syncWorkspace(plan.dest, { check: true });
+  const syncCheck = await syncWorkspace(workspaceRoot, { check: true });
   add(
     'sync --check reports zero drift',
     syncCheck.ok,
@@ -201,7 +171,7 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
   );
 
   if (mode !== 'none') {
-    const audit = await runAudit(plan.dest, mode === 'basic' ? { portabilityOnly: true } : { strict: true });
+    const audit = await runAudit(workspaceRoot, mode === 'basic' ? { portabilityOnly: true } : { strict: true });
     add(
       mode === 'basic' ? 'audit --portability passes' : 'audit --strict passes',
       audit.ok,
@@ -211,7 +181,8 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
 
   let tests = null;
   if (mode === 'full') {
-    tests = await runTests(plan.dest);
+    // Run the bundled tests as a source-tree suite inside the installed system.
+    tests = await runTests(systemRoot);
     add('node --test tests/*.test.mjs passes', tests.ok, tests.detail);
   }
 

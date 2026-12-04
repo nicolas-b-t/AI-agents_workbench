@@ -33,11 +33,12 @@ export function emitAntigravity({ workspaceConfig, agents, mcpServers, rootAgent
     files[`adapters/antigravity/agents/${agent.slug}.md`] = serializeFrontmatter(meta, agent.body);
   }
 
-  const mcpEntries = {};
+  const mcpEntries = Object.create(null);
   for (const srv of mcpServers) {
     mcpEntries[srv.name] = {
       command: srv.command,
       args: (srv.args || []).map((a) => a.replace(/\$\{PROJECT_ROOT\}/g, '${PLUGIN_ROOT}/../..')),
+      ...(Object.keys(srv.env || {}).length ? { env: srv.env } : {}),
       default_enabled: false
     };
   }

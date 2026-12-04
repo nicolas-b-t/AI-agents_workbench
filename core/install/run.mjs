@@ -44,7 +44,7 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
     if (signal?.aborted) throw abortError();
   };
 
-  const logger = createInstallLogger({ sourceRoot: plan.source, dest: plan.dest });
+  const logger = createInstallLogger({ sourceRoot: plan.source, systemRoot: plan.systemRoot });
   const emit = (level, message) => {
     logger[level](message);
     emitLog(level, message);
@@ -145,7 +145,7 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     emit('error', message);
-    const logs = await logger.flush();
+    const logs = await logger.flush({ writeDestination: Boolean(copy) });
     const wrapped = err instanceof Error ? err : new Error(message);
     wrapped.logs = logs;
     throw wrapped;

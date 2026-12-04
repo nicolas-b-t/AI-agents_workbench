@@ -12,10 +12,11 @@ For a visual flow, run `node install.mjs --gui`. It opens a local page with the
 same steps. Double-click `install.cmd` (Windows), `install.command` (macOS), or
 `install.sh` (Linux) for the same result.
 
-The installer detects local tools and harnesses, copies only public template
-files, writes `workspace.local.json` when you select a harness subset, runs
-`sync`, and verifies the result. See the [installer guide](guides/installer.md)
-for flags, payload rules, and global options.
+Choose an empty folder. The installer puts the system under `.aiw/`, runs
+`sync`, and verifies the result. Open the installed folder and read its
+`README.md` for the project, skill, MCP, and resource folders. See the
+[installer guide](guides/installer.md) for flags and instructions for copying
+files from an older workspace.
 
 The rest of this page covers an existing checkout.
 

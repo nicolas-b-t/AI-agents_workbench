@@ -16,9 +16,7 @@ offers the same steps and flags as the terminal flow. You can also start it
 with a double-click on `install.cmd` (Windows), `install.command` (macOS), or
 `install.sh` (Linux). See [Visual installer](#visual-installer) for details.
 
-The installer never renames the workspace. The destination keeps the name
-`ai-agents_workbench`. To use a different name, edit `package.json` and
-`workspace.json` after installation.
+Choose a new or empty destination folder. Use its `README.md` to get started.
 
 ## Requirements
 
@@ -44,8 +42,8 @@ it from any directory:
 node /path/to/AI-agents_workbench/install.mjs --dest /path/to/my-workbench
 ```
 
-The chosen destination receives a self-contained copy: public template files,
-`core/cli.mjs`, and `package.json`. The current directory only affects relative
+The destination receives a self-contained system in `.aiw/` and four
+operator folders at the root. The current directory affects relative
 `--dest` paths.
 
 The interactive flow:
@@ -126,24 +124,26 @@ command with `winget` or `brew` and streams the output in the card. On Windows,
 The terminal flow installs Git only with `--install-deps`. The visual installer
 never installs a harness.
 
+The installer opens the operator workspace after a successful setup.
+Use **Open folder** in the result panel to open it again.
+
 ## Flags
 
 | Flag | Behavior |
 |---|---|
-| `--dest <path>` | Destination folder. Defaults to a sibling-safe path under your home directory. |
+| `--dest <path>` | New or empty destination folder. Defaults to a sibling-safe path under your home directory. |
 | `--harnesses h1,h2` | Harnesses to enable. Defaults to detected harnesses; non-interactive mode defaults to all six. |
 | `--copy-links` | Pass copy mode to `sync` instead of directory links. |
 | `--wire` | After installation, preview and apply global skill wiring. |
 | `--wire-copy` | Use managed copies for `wire` instead of links. |
 | `--global-config` | Create `~/.ai-agents_workbench/config.json` if it does not exist. Existing files are never overwritten. |
-| `--link-cli` | Run `npm link` in the installed workspace so `aiw` works from any directory. Interactive mode prompts for this by default; `--yes` requires this flag. |
+| `--link-cli` | Run `npm link` in the installed `.aiw/` folder so `aiw` works from any directory. Interactive mode prompts for this option. |
 | `--config <path>` | Alternate global config path. |
 | `--home <dir>` | Alternate home directory for detection, `wire`, and global config. |
 | `--install-deps` | Install missing Git with `winget` or `brew` without prompting. |
 | `--yes` | Apply without interactive prompts. |
 | `--dry-run` | Print the plan and write nothing. |
 | `--json` | Print JSON. Without `--yes`, this is a dry run. |
-| `--merge` | Add missing files to a non-empty destination without overwriting existing files. |
 | `--gui` | Start the visual installer. See [Visual installer](#visual-installer). |
 | `--port <number>` | Port for the visual installer. Defaults to a random free port. |
 | `--no-open` | Do not open the browser for the visual installer. |
@@ -167,10 +167,9 @@ override:
 }
 ```
 
-This file is `workspace.local.json`, which is gitignored. `sync` uses it for
-runtime skill mounts and writes `.agents/runtime-config.json`. The tracked
-`adapters/` and `maps/` remain the full baseline, so `sync --check` and the full
-test suite stay green.
+The installer writes this file to `.aiw/workspace.local.json`. `sync` uses it
+for skill mounts and writes `.aiw/runtime/runtime-config.json`. The adapters
+and maps under `.aiw/` use the full system baseline.
 
 When all six harnesses are selected, no local override is written. The new
 workspace is the clean template baseline.
@@ -179,9 +178,9 @@ The installer does not enable or disable modules. All nine modules stay at the
 template baseline. Use the existing module command after installation:
 
 ```bash
-node core/cli.mjs modules list
-node core/cli.mjs modules enable <id> --local
-node core/cli.mjs modules disable <id> --local
+node .aiw/core/cli.mjs modules list
+node .aiw/core/cli.mjs modules enable <id> --local
+node .aiw/core/cli.mjs modules disable <id> --local
 ```
 
 The installer also reviews the three built-in MCP servers but does not toggle
@@ -189,35 +188,57 @@ them. Built-in MCP selection belongs to `workspace.json` and the tracked
 compiler output. Use the [modular architecture guide](modular-architecture-and-config.md)
 for module and MCP recipes.
 
-## Payload
+## Installed workspace
 
-The installer copies only public template files. It includes `.github/`,
-`core/`, `rules/`, `skills/`, `agents/`, `mcp/`, `demo-kb/`, `docs/`,
-`references/`, `projects/`, `tests/`, `scripts/`, `overrides/`, and the public README,
-manifest, and policy files.
+The installer copies the public template, bundled resources, and project
+template to `.aiw/`. `sync` generates the adapters and maps there. The root
+`AGENTS.md`, `CLAUDE.md`, and `.agents/skills/` let clients discover workspace
+instructions and skills.
 
-It never copies:
+| Folder | Contents |
+| --- | --- |
+| `projects/` | Your projects. The `scaffold` command places new projects here. |
+| `skills/` | One folder per personal skill. Each folder contains `SKILL.md`. |
+| `mcp/` | Copy `servers.example.json` to `servers.json` and enter your MCP registrations. |
+| `resources/repos/` | One folder per cloned or extracted repository. |
+| `resources/overrides/` | Copies of third-party resources, organized by repository and item. Keep each `UPSTREAM.md` and license. |
+| `resources/knowledge/` | Reference files and an optional `catalog.json`. Entry paths resolve from the catalog folder. |
 
-- `.git`, `.agents`, `tmp`, or `node_modules`
-- `adapters/` or `maps/`; `sync` rebuilds them in the destination
-- `workspace.local.json`
-- pulled repositories under `sources/`
-- private catalogs under `my-knowledge/`
-- internal-only paths such as `tracking/`, `audit/`, `history/`,
-  `docs/guides/html/`, `docs/migration-ai-workspace.md`, and
-  `docs/resource-installer-plan.md`
+From the installed workspace root, run:
 
-`my-knowledge/` is copied only as shipped: `README.md`,
-`catalog.example.json`, and `files/.gitkeep`. The installer does not create
-`catalog.json` or an inbox. Copy the example when you are ready to index your own
-files.
+```bash
+node .aiw/core/cli.mjs scan
+node .aiw/core/cli.mjs sync
+```
+
+`scan` lists local repositories. Add `--json` for the full inventory.
+`sync` validates repositories and projects approved skills into the enabled
+clients. The local MCP files go to `.aiw/runtime/local-mcp/`. Use the file
+for your client and explicitly enable the servers you need.
+
+## Copy files from an older workspace
+
+Install into a new or empty folder. Copy your own content using this table.
+
+| Old location | New location |
+| --- | --- |
+| `projects/<name>/` | `projects/<name>/`. The new system includes its own project template. |
+| Personal skills in `.agents/skills/` | `skills/`. Copy the skill folders you added yourself. |
+| `sources/<repo>/` | `resources/repos/<repo>/`. Copy the repository folder. |
+| Personal items in `overrides/` | `resources/overrides/`. Keep the repository and item folders. |
+| `my-knowledge/catalog.json` and `my-knowledge/files/` | `resources/knowledge/`. Keep the paths inside the catalog relative to that folder. |
+| `mcp.servers` entries in `workspace.local.json` | `mcp/servers.json`. Paste the entries into the `servers` array. |
+
+Select your clients during installation. If you used extra catalogs, check
+their paths in the global or local configuration. Run `sync` after copying
+your files. The old workspace remains available for comparison.
 
 ## Verification
 
 After `sync`, the installer runs:
 
 1. `sync --check` for zero drift.
-2. `node core/cli.mjs audit --project <dest> --strict` for portability, organization,
+2. `node .aiw/core/cli.mjs audit --strict` for portability, organization,
    context budgets, and drift.
 3. `node --test tests/*.test.mjs` for the native test suite.
 
@@ -225,7 +246,7 @@ If verification fails, the installed workspace remains in place for inspection.
 The installer exits with code `1` and reports the failed checks.
 
 The initial `sync` ignores the machine global config so the new workspace is
-created from its own baseline and local selection. Run `node core/cli.mjs sync`
+created from its own baseline and local selection. Run `node .aiw/core/cli.mjs sync`
 later to apply a global config.
 
 ## Global configuration and wiring
@@ -246,7 +267,7 @@ The global destinations and conflict rules are in
 The installer writes:
 
 - `tmp/install/install-<timestamp>.log` in the source checkout
-- `tmp/install.log` in the new workspace
+- `.aiw/tmp/install.log` in the new workspace
 
 Both paths are gitignored. The final JSON report also includes the log paths.
 
@@ -254,22 +275,21 @@ Both paths are gitignored. The final JSON report also includes the log paths.
 
 - The installer does not rename the workspace.
 - It does not change the PMBOK and ASD-STE100 baselines.
-- It does not create private catalogs or an inbox.
 - It does not install harness applications.
 - It does not update or uninstall an existing installation. Use `sync`,
   `wire --unwire`, and the module/config commands for maintenance.
 
 ## Troubleshooting
 
-- **Destination is not empty**: choose another folder, or pass `--merge` to add
-  missing files without overwriting existing ones.
+- **Destination is not empty**: choose an empty folder and copy your files
+  after setup.
 - **Destination is inside the source**: choose a folder outside the template
   checkout.
 - **Verification failed**: read the failed checks and the log. Fix the reported
-  issue, then run `node core/cli.mjs sync` and `node core/cli.mjs audit --project . --strict`
+  issue, then run `node .aiw/core/cli.mjs sync` and `node .aiw/core/cli.mjs audit --strict`
   in the destination.
 - **Global wire conflict**: remove or rename the unmanaged destination, then run
-  `node core/cli.mjs wire --apply --harnesses <id>` from the new workspace.
+  `node .aiw/core/cli.mjs wire --apply --harnesses <id>` from the new workspace.
 - **Harness not detected**: install the harness and add its command to `PATH`, or
   select it manually during installation. The adapter is generated from the
   baseline regardless.
