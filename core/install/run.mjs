@@ -73,7 +73,6 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
 
     emitPhase('local-config', 'start');
     local = await writeLocalConfig(plan);
-    plan.localConfigWritten = local.written;
     emit('info', `localConfigWritten=${local.written}${local.reason ? ` (${local.reason})` : ''}`);
     emitPhase('local-config', 'ok', local.written ? 'workspace.local.json written' : 'baseline kept');
 
@@ -89,7 +88,7 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
       emit('info', 'verification=ok');
       emitPhase('verify', 'skip', 'disabled');
     } else {
-      verification = await verifyInstall(plan, { mode: verifyMode });
+      verification = await verifyInstall(plan, { mode: verifyMode, localConfigWritten: local.written });
       emit('info', `verification=${verification.ok ? 'ok' : 'failed'}`);
       for (const entry of verification.checks) {
         emit('info', `check ${entry.ok ? 'PASS' : 'FAIL'} ${entry.name}${entry.detail ? ` (${entry.detail})` : ''}`);

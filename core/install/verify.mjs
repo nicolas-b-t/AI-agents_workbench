@@ -2,17 +2,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exists, readJson, readTextLF, walkFiles } from '../lib/fs-utils.mjs';
-import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
-import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
+import { resolveWorkspacePaths, OPERATOR_LAYOUT } from '../lib/workspace-paths.mjs';
+import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
 import { runAudit } from '../audit/index.mjs';
 import { isForbiddenDestinationPath } from './manifest.mjs';
-
-function sameSet(left, right) {
-  if (!Array.isArray(left) || left.length !== right.length) return false;
-  const values = new Set(left);
-  return right.every((value) => values.has(value));
-}
+import { sameSet } from './plan.mjs';
 
 function summarizeFindings(findings, limit = 5) {
   return findings
@@ -51,8 +46,9 @@ async function runTests(destination) {
   };
 }
 
-export async function verifyInstall(plan, { mode = 'full' } = {}) {
+export async function verifyInstall(plan, { mode = 'full', localConfigWritten, testRunner } = {}) {
   const { workspaceRoot, systemRoot, localConfig, installed } = resolveWorkspacePaths(plan.dest);
+  const hasLocalConfig = localConfigWritten ?? Boolean(plan.localConfigWritten);
   const checks = [];
   const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
   add('installed workspace layout resolves', installed && systemRoot === plan.systemRoot);
@@ -122,19 +118,17 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
     add(`.aiw/${entry} exists`, await exists(path.join(systemRoot, entry)));
   }
 
-  for (const entry of ['README.md', 'mcp/servers.example.json', 'resources/knowledge/catalog.example.json']) {
-    add(`${entry} exists`, await exists(path.join(workspaceRoot, entry)));
+  for (const { target } of OPERATOR_LAYOUT.seededFiles.filter((item) => item.checkAtRoot)) {
+    add(`${target} exists`, await exists(path.join(workspaceRoot, target)));
   }
-  for (const entry of ['projects', 'skills', 'resources/repos', 'resources/overrides', 'resources/knowledge/files']) {
+  for (const entry of OPERATOR_LAYOUT.emptyDirs) {
     const entries = await fs.readdir(path.join(workspaceRoot, entry)).catch(() => null);
     add(`${entry}/ starts empty`, entries?.length === 0, entries?.join(', '));
   }
   const topLevel = await fs.readdir(workspaceRoot);
-  add('workbench root contains operator folders and entry points', sameSet(topLevel, [
-    '.agents', '.aiw', '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'README.md', 'mcp', 'projects', 'resources', 'skills'
-  ]), topLevel.join(', '));
+  add('workbench root contains operator folders and entry points', sameSet(topLevel, OPERATOR_LAYOUT.expectedTopLevel), topLevel.join(', '));
 
-  if (plan.localConfigWritten) {
+  if (hasLocalConfig) {
     if (await exists(localConfig)) {
       try {
         const local = await readJson(localConfig);
@@ -182,7 +176,7 @@ export async function verifyInstall(plan, { mode = 'full' } = {}) {
   let tests = null;
   if (mode === 'full') {
     // Run the bundled tests as a source-tree suite inside the installed system.
-    tests = await runTests(systemRoot);
+    tests = await (testRunner ?? runTests)(systemRoot);
     add('node --test tests/*.test.mjs passes', tests.ok, tests.detail);
   }
 

@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ensureWithinRoot, exists, readJson, writePrivateJsonLF } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
-import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
+import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
 import {
   getModuleDefinition,
   MODULE_DEFINITIONS,

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -12,8 +13,13 @@ import {
   TARGET_HARNESSES
 } from '../core/harnesses/registry.mjs';
 import { detectHarnesses } from '../core/install/detect.mjs';
-import { buildInstallCommands } from '../core/install/plan.mjs';
+import { buildInstallCommands, buildInstallPlan } from '../core/install/plan.mjs';
 import { createJobBroker } from '../core/install/gui/job-broker.mjs';
+import { copyPayload, writeLocalConfig, runSync } from '../core/install/apply.mjs';
+import { verifyInstall } from '../core/install/verify.mjs';
+import { OPERATOR_LAYOUT } from '../core/lib/workspace-paths.mjs';
+import { writeTextLF } from '../core/lib/fs-utils.mjs';
+import { collectDirectoryInventory, readResolvedLinkTarget, normalizeComparePath } from '../core/lib/link-utils.mjs';
 import { scaffoldProject } from '../core/scaffold/project.mjs';
 import { buildDefaultGlobalConfig } from '../core/config/index.mjs';
 
@@ -189,5 +195,52 @@ test('scaffolding module policy blocks both direct scaffoldProject and workspace
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
     await fs.rm(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('OPERATOR_LAYOUT, explicit verifyInstall testRunner seam, link-utils, and atomic writeTextLF work cleanly', async () => {
+  assert.ok(OPERATOR_LAYOUT.emptyDirs.every((d) => OPERATOR_LAYOUT.allDirs.includes(d)));
+  assert.ok(OPERATOR_LAYOUT.expectedTopLevel.includes('.aiw'));
+
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-iter2b-'));
+  try {
+    const targetFile = path.join(temp, 'atomic.txt');
+    assert.equal(await writeTextLF(targetFile, 'line one\r\nline two'), true);
+    assert.equal(await writeTextLF(targetFile, 'line one\nline two\n', { ifChanged: true }), false);
+    const dirEntries = await fs.readdir(temp);
+    assert.deepEqual(dirEntries, ['atomic.txt']);
+
+    const invDir = path.join(temp, 'inv');
+    const linkTarget = path.join(temp, 'link-target');
+    await fs.mkdir(invDir, { recursive: true });
+    await fs.mkdir(linkTarget, { recursive: true });
+    await fs.writeFile(path.join(invDir, 'keep.txt'), 'hello\n');
+    await fs.writeFile(path.join(invDir, '.marker.json'), '{}\n');
+    const linkPath = path.join(temp, 'my-link');
+    fsSync.symlinkSync(linkTarget, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
+    assert.equal(await readResolvedLinkTarget(linkPath), normalizeComparePath(linkTarget));
+    const inventory = await collectDirectoryInventory(invDir, { excludeFiles: ['.marker.json'] });
+    assert.equal(inventory.length, 1);
+    assert.equal(inventory[0].path, 'keep.txt');
+
+    const dest = path.join(temp, 'installed-ws');
+    const plan = await buildInstallPlan(ROOT, { dest, harnesses: ['codex'] });
+    await copyPayload(plan);
+    const local = await writeLocalConfig(plan);
+    await runSync(plan);
+    let runnerRoot = null;
+    const verification = await verifyInstall(plan, {
+      mode: 'full',
+      localConfigWritten: local.written,
+      testRunner: async (sysRoot) => {
+        runnerRoot = sysRoot;
+        return { ok: true, status: 0, detail: '' };
+      }
+    });
+    assert.equal(verification.ok, true, JSON.stringify(verification.checks.filter((c) => !c.ok)));
+    assert.equal(runnerRoot, plan.systemRoot);
+    assert.equal(Object.hasOwn(plan, 'localConfigWritten'), false);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
   }
 });

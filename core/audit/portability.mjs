@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { readJson, walkFiles } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
+import { SYMLINK_HARNESSES } from '../harnesses/registry.mjs';
+import { getModuleDefinition } from '../modules/registry.mjs';
 
 const TEXT_EXTENSIONS = new Set([
   '.md', '.json', '.mjs', '.js', '.xml', '.yml', '.yaml', '.toml', '.sh', '.editorconfig', '.gitattributes', '.gitignore'
@@ -10,12 +12,9 @@ const TEXT_EXTENSIONS = new Set([
 const HARDCODED_OS_PATH_RE = /(?:[A-Za-z]:\\(?:Users|Program Files|Windows)\\|\/(?:Users|home)\/[A-Za-z0-9._-]+\/)/;
 const SYMLINK_MOUNT_PREFIXES = [
   '.agents/skills',
-  'adapters/antigravity/skills',
-  'adapters/claude-code/skills',
-  'adapters/codex/skills',
-  'adapters/opencode/skills',
-  'adapters/chatgpt/skills'
+  ...SYMLINK_HARNESSES.map((harness) => `adapters/${harness}/skills`)
 ];
+const BUILTIN_MCP_SERVERS = Object.keys(getModuleDefinition('mcp')?.defaultServers || {});
 
 function isTextCandidate(relPath) {
   const base = path.basename(relPath);
@@ -144,7 +143,7 @@ export async function runPortabilityAudit(projectRoot) {
     });
   }
 
-  for (const srv of ['repertory', 'workspace-ops', 'sec-scanner']) {
+  for (const srv of BUILTIN_MCP_SERVERS) {
     const relScript = `mcp/${srv}/server.mjs`;
     if (!(await existsExactCase(root, relScript))) {
       findings.push({

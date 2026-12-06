@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { exists, readJson, walkFiles } from '../lib/fs-utils.mjs';
+import { SYMLINK_HARNESSES } from '../harnesses/registry.mjs';
 
 const MANDATED_NAMES = new Set([
   'AGENTS.md',
@@ -36,11 +37,7 @@ const KEBAB_ASCII_RE = /^[a-z0-9][a-z0-9._-]*$/;
 
 const RUNTIME_MOUNT_PREFIXES = [
   '.agents/skills',
-  'adapters/antigravity/skills',
-  'adapters/claude-code/skills',
-  'adapters/codex/skills',
-  'adapters/opencode/skills',
-  'adapters/chatgpt/skills'
+  ...SYMLINK_HARNESSES.map((harness) => `adapters/${harness}/skills`)
 ];
 
 export async function runOrgPolicyAudit(projectRoot, { installed = false } = {}) {

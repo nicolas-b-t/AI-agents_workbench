@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
@@ -94,7 +95,7 @@ export async function readJson(filePath) {
   return JSON.parse(raw);
 }
 
-export async function writeTextLF(filePath, content, { trailingNewline = true, ifChanged = false } = {}) {
+export async function writeTextLF(filePath, content, { trailingNewline = true, ifChanged = false, mode } = {}) {
   let text = normalizeLF(content);
   if (trailingNewline && text.length > 0 && !text.endsWith('\n')) {
     text += '\n';
@@ -109,8 +110,19 @@ export async function writeTextLF(filePath, content, { trailingNewline = true, i
       if (err?.code !== 'ENOENT') throw err;
     }
   }
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, text, 'utf8');
+  const dir = path.dirname(filePath);
+  await fs.mkdir(dir, { recursive: true });
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`);
+  try {
+    await fs.writeFile(tmpPath, text, 'utf8');
+    if (typeof mode === 'number' && process.platform !== 'win32') {
+      await fs.chmod(tmpPath, mode);
+    }
+    await fs.rename(tmpPath, filePath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
   return true;
 }
 
@@ -119,11 +131,7 @@ export async function writeJsonLF(filePath, data, options) {
 }
 
 export async function writePrivateJsonLF(filePath, data, options) {
-  const changed = await writeJsonLF(filePath, data, options);
-  if (process.platform !== 'win32') {
-    await fs.chmod(filePath, 0o600);
-  }
-  return changed;
+  return writeJsonLF(filePath, data, { ...options, mode: 0o600 });
 }
 
 export async function walkFiles(rootDir, {

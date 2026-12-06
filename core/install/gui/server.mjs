@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveWorkspacePaths } from '../../lib/workspace-paths.mjs';
 import { normalizeComparePath } from '../../lib/link-utils.mjs';
-import { TARGET_HARNESSES } from '../../compiler/capabilities.mjs';
+import { TARGET_HARNESSES } from '../../harnesses/registry.mjs';
 import { detectAll, gitInstallCommand, installGit, manualHarnessHint } from '../detect.mjs';
 import { listPayloadFiles } from '../manifest.mjs';
 import {

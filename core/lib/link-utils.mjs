@@ -10,6 +10,35 @@ export function normalizeComparePath(p) {
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
+export async function lstatIfPresent(filePath) {
+  try {
+    return await fs.lstat(filePath);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+export async function readResolvedLinkTarget(linkPath) {
+  const raw = await fs.readlink(linkPath);
+  const cleaned = String(raw).replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
+  return normalizeComparePath(path.resolve(path.dirname(linkPath), cleaned));
+}
+
+export async function collectDirectoryInventory(dirPath, { excludeFiles = [] } = {}) {
+  const excluded = new Set(excludeFiles);
+  const walked = await walkRelativeFiles(dirPath);
+  const files = [];
+  for (const f of walked) {
+    if (f.isSymlink || excluded.has(f.relPath)) continue;
+    files.push({
+      path: f.relPath,
+      sha256: await hashFileSha256(f.absPath)
+    });
+  }
+  return files;
+}
+
 export async function hashFileSha256(filePath) {
   const buf = await fs.readFile(filePath);
   return crypto.createHash('sha256').update(buf).digest('hex');

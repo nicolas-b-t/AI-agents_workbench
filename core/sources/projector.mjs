@@ -6,10 +6,12 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import {
   applyManagedCopy,
   checkManagedCopy,
+  collectDirectoryInventory,
   createDirLink,
-  hashFileSha256,
   inspectManagedCopy,
+  lstatIfPresent,
   normalizeComparePath,
+  readResolvedLinkTarget,
   removeManagedCopy,
   replaceManagedCopyWithLink,
   walkRelativeFiles
@@ -24,21 +26,6 @@ function mountPaths(workspaceRoot, systemRoot, enabledHarnesses = SYMLINK_HARNES
     path.join(workspaceRoot, '.agents', 'skills'),
     ...SYMLINK_HARNESSES.filter((h) => enabledHarnesses.includes(h)).map((h) => path.join(systemRoot, 'adapters', h, 'skills'))
   ];
-}
-
-async function lstatIfPresent(file) {
-  try {
-    return await fs.lstat(file);
-  } catch (err) {
-    if (err?.code === 'ENOENT') return null;
-    throw err;
-  }
-}
-
-async function readLinkTarget(file) {
-  const raw = await fs.readlink(file);
-  const clean = String(raw).replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
-  return normalizeComparePath(path.resolve(path.dirname(file), clean));
 }
 
 async function readManifestEntries(manifestPath) {
@@ -64,7 +51,7 @@ export async function detachLegacyExternalSkillLinks(root, enabledHarnesses) {
         || slug === '.' || slug === '..') continue;
       const target = path.join(mount, slug);
       const expected = normalizeComparePath(ensureWithinRoot(root, source));
-      if ((await lstatIfPresent(target))?.isSymbolicLink() && await readLinkTarget(target) === expected) {
+      if ((await lstatIfPresent(target))?.isSymbolicLink() && await readResolvedLinkTarget(target) === expected) {
         await fs.unlink(target);
       }
     }
@@ -95,7 +82,7 @@ async function ensureMountDirectory(mountDir, legacyCoreSkillsDir, check) {
   }
 
   if (stat.isSymbolicLink()) {
-    if (await readLinkTarget(mountDir) === normalizeComparePath(legacyCoreSkillsDir)) {
+    if (await readResolvedLinkTarget(mountDir) === normalizeComparePath(legacyCoreSkillsDir)) {
       if (check) return true;
       await fs.unlink(mountDir);
       await fs.mkdir(mountDir, { recursive: true });
@@ -108,19 +95,6 @@ async function ensureMountDirectory(mountDir, legacyCoreSkillsDir, check) {
     throw new Error(`Expected directory at mount path: ${mountDir}`);
   }
   return false;
-}
-
-async function readSkillInventory(dirPath) {
-  const walked = await walkRelativeFiles(dirPath);
-  const files = [];
-  for (const f of walked) {
-    if (f.isSymlink) continue;
-    files.push({
-      path: f.relPath,
-      sha256: await hashFileSha256(f.absPath)
-    });
-  }
-  return files;
 }
 
 async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy, platform, check = false }) {
@@ -141,7 +115,7 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
     const prevEntry = Object.hasOwn(previousEntries, skill.slug) ? previousEntries[skill.slug] : null;
     const stat = await lstatIfPresent(targetPath);
     const isLink = stat?.isSymbolicLink();
-    const target = isLink ? await readLinkTarget(targetPath) : null;
+    const target = isLink ? await readResolvedLinkTarget(targetPath) : null;
     const correctLink = isLink && target === normalizeComparePath(skill.dirPath);
     const isManagedLink = isLink && (
       correctLink
@@ -203,7 +177,7 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
       changed = true;
     }
     const managedFiles = linkRes.mode === 'copy-fallback'
-      ? await readSkillInventory(targetPath)
+      ? await collectDirectoryInventory(targetPath)
       : undefined;
 
     nextEntries[skill.slug] = {
@@ -230,7 +204,7 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
 
     if (stat.isSymbolicLink() && ['junction', 'symlink'].includes(oldEntry?.mode)
       && typeof oldEntry.source === 'string'
-      && await readLinkTarget(oldTarget) === normalizeComparePath(path.resolve(root, oldEntry.source))) {
+      && await readResolvedLinkTarget(oldTarget) === normalizeComparePath(path.resolve(root, oldEntry.source))) {
       await fs.unlink(oldTarget);
       changed = true;
     } else if (stat.isDirectory() && Array.isArray(oldEntry?.managedFiles)) {

@@ -1,5 +1,5 @@
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
-import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
+import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
 import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
 import { buildInstallPlan, defaultDestination, normalizeVerifyMode, summarizePlan } from './plan.mjs';

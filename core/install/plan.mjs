@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readJson } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths, SYSTEM_DIR } from '../lib/workspace-paths.mjs';
-import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
+import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
 import { MODULE_DEFINITIONS } from '../modules/registry.mjs';
 import { listPayloadFiles } from './manifest.mjs';
 
@@ -121,8 +121,8 @@ function normalizeHarnesses(selection) {
   return TARGET_HARNESSES.filter((harness) => requested.has(harness));
 }
 
-function sameSet(left, right) {
-  if (left.length !== right.length) return false;
+export function sameSet(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
   const values = new Set(left);
   return right.every((value) => values.has(value));
 }

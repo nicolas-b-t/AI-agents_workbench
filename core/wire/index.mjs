@@ -5,12 +5,13 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { exists, readJson, writeJsonLF } from '../lib/fs-utils.mjs';
 import {
   applyManagedCopy,
+  collectDirectoryInventory,
   createDirLink,
-  hashFileSha256,
+  lstatIfPresent,
   normalizeComparePath,
+  readResolvedLinkTarget,
   removeManagedCopy,
-  replaceManagedCopyWithLink,
-  walkRelativeFiles
+  replaceManagedCopyWithLink
 } from '../lib/link-utils.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 import { filterByIncludeExclude } from '../modules/registry.mjs';
@@ -23,23 +24,16 @@ export function resolveUserConfigDirs(homeDir = os.homedir()) {
 }
 
 export async function inspectDestinationOwnership(destPath, expectedSource) {
-  let stat;
-  try {
-    stat = await fs.lstat(destPath);
-  } catch (err) {
-    if (err && err.code === 'ENOENT') {
-      return { exists: false, managed: false, kind: 'missing', managedFiles: null };
-    }
-    throw err;
+  const stat = await lstatIfPresent(destPath);
+  if (!stat) {
+    return { exists: false, managed: false, kind: 'missing', managedFiles: null };
   }
 
   if (stat.isSymbolicLink()) {
-    const rawTarget = await fs.readlink(destPath);
-    const cleanedTarget = String(rawTarget).replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
-    const resolvedTarget = path.resolve(path.dirname(destPath), cleanedTarget);
+    const resolvedTarget = await readResolvedLinkTarget(destPath);
     return {
       exists: true,
-      managed: normalizeComparePath(resolvedTarget) === normalizeComparePath(expectedSource),
+      managed: resolvedTarget === normalizeComparePath(expectedSource),
       kind: 'link',
       linkTarget: resolvedTarget,
       managedFiles: null
@@ -155,24 +149,12 @@ export async function planGlobalWire(projectRoot, {
   return actions;
 }
 
-async function collectCopyInventory(dirPath) {
-  const walked = await walkRelativeFiles(dirPath);
-  const files = [];
-  for (const f of walked) {
-    if (f.relPath === MANAGED_MARKER_FILE || f.isSymlink) continue;
-    files.push({
-      path: f.relPath,
-      sha256: await hashFileSha256(f.absPath)
-    });
-  }
-  return files;
-}
-
 export async function applyGlobalWire(projectRoot, {
   homeDir = os.homedir(),
   harnesses,
   dryRun = true,
   copy = false,
+  platform = process.platform,
   globalConfigPath
 } = {}) {
   const effective = await loadEffectiveConfig(path.resolve(projectRoot), { globalConfigPath, homeDir });
@@ -258,7 +240,8 @@ export async function applyGlobalWire(projectRoot, {
       }
       conversion = await replaceManagedCopyWithLink(item.destination, item.source, {
         managedFiles: item.managedFiles,
-        markerFilename: MANAGED_MARKER_FILE
+        markerFilename: MANAGED_MARKER_FILE,
+        platform
       });
       if (conversion.preservedFiles.length > 0) {
         results.push({
@@ -275,11 +258,14 @@ export async function applyGlobalWire(projectRoot, {
 
     const linkRes = conversion?.link ?? await createDirLink(item.destination, item.source, {
       copy: false,
+      platform,
       replaceExisting: item.destinationKind === 'link'
     });
 
     if (linkRes.mode === 'copy-fallback') {
-      const managedFiles = await collectCopyInventory(item.destination);
+      const managedFiles = await collectDirectoryInventory(item.destination, {
+        excludeFiles: [MANAGED_MARKER_FILE]
+      });
       await writeJsonLF(path.join(item.destination, MANAGED_MARKER_FILE), {
         managedBy: 'ai-agents_workbench',
         harness: item.harness,

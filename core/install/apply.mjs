@@ -6,7 +6,7 @@ import {
   readTextLF,
   writePrivateJsonLF
 } from '../lib/fs-utils.mjs';
-import { LAYOUT_MARKER } from '../lib/workspace-paths.mjs';
+import { LAYOUT_MARKER, OPERATOR_LAYOUT } from '../lib/workspace-paths.mjs';
 import { runCommandAsync } from './command.mjs';
 import { requireEmptyDestination } from './plan.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
@@ -27,17 +27,10 @@ export async function copyPayload(plan) {
       await fs.copyFile(file.absPath, target, fs.constants.COPYFILE_EXCL);
     }
   }
-  for (const folder of ['projects', 'skills', 'mcp', 'resources/repos', 'resources/overrides', 'resources/knowledge/files']) {
+  for (const folder of OPERATOR_LAYOUT.allDirs) {
     await fs.mkdir(ensureWithinRoot(plan.dest, folder), { recursive: true });
   }
-  for (const [source, target] of [
-    ['core/install/operator/README.md', 'README.md'],
-    ['core/install/operator/AGENTS.md', 'AGENTS.md'],
-    ['core/install/operator/workbench.gitignore', '.gitignore'],
-    ['CLAUDE.md', 'CLAUDE.md'],
-    ['core/install/operator/servers.example.json', 'mcp/servers.example.json'],
-    ['my-knowledge/catalog.example.json', 'resources/knowledge/catalog.example.json']
-  ]) {
+  for (const { source, target } of OPERATOR_LAYOUT.seededFiles) {
     await fs.copyFile(path.join(plan.systemRoot, source), ensureWithinRoot(plan.dest, target), fs.constants.COPYFILE_EXCL);
   }
   await fs.writeFile(path.join(plan.systemRoot, LAYOUT_MARKER), '{"version":1}\n', { flag: 'wx' });
