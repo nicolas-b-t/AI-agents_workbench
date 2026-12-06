@@ -23,6 +23,69 @@ export function parseMcpCliArgs(argv = process.argv.slice(2)) {
   return { projectRoot: resolveWorkspacePaths(resolved).workspaceRoot };
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function matchesJsonType(value, expectedType) {
+  switch (expectedType) {
+    case 'string':
+      return typeof value === 'string';
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'integer':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'array':
+      return Array.isArray(value);
+    case 'object':
+      return isPlainObject(value);
+    default:
+      return true;
+  }
+}
+
+/** Validate tool arguments against a JSON Schema subset before calling the handler. */
+export function validateToolArgs(schema, args) {
+  if (!schema) return null;
+  if (!isPlainObject(args)) {
+    return 'Tool arguments must be a JSON object';
+  }
+  const props = isPlainObject(schema.properties) ? schema.properties : {};
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  for (const key of required) {
+    if (!Object.hasOwn(args, key) || args[key] === undefined) {
+      return `Missing required argument: ${key}`;
+    }
+  }
+  if (schema.additionalProperties === false) {
+    for (const key of Object.keys(args)) {
+      if (!Object.hasOwn(props, key)) {
+        return `Unknown argument: ${key}`;
+      }
+    }
+  }
+  for (const [key, value] of Object.entries(args)) {
+    if (value === undefined) continue;
+    const prop = Object.hasOwn(props, key) ? props[key] : null;
+    if (!prop) continue;
+    if (prop.type && !matchesJsonType(value, prop.type)) {
+      return `Invalid type for "${key}": expected ${prop.type}`;
+    }
+    if (Array.isArray(prop.enum) && !prop.enum.includes(value)) {
+      return `Invalid value for "${key}": expected one of ${prop.enum.join(', ')}`;
+    }
+    if (typeof prop.minimum === 'number' && typeof value === 'number' && value < prop.minimum) {
+      return `Value for "${key}" must be >= ${prop.minimum}`;
+    }
+    if (typeof prop.maximum === 'number' && typeof value === 'number' && value > prop.maximum) {
+      return `Value for "${key}" must be <= ${prop.maximum}`;
+    }
+  }
+  return null;
+}
+
 export function startMcpServer({
   name,
   version = '1.0.0',
@@ -31,7 +94,10 @@ export function startMcpServer({
 }) {
   const toolMap = new Map(tools.map((t) => [t.name, t]));
   let closed = false;
+  let eofRequested = false;
+  let inFlight = 0;
   let parentTimer = null;
+  let drainTimer = null;
 
   function send(obj) {
     if (closed) return;
@@ -45,12 +111,39 @@ export function startMcpServer({
       clearInterval(parentTimer);
       parentTimer = null;
     }
+    if (drainTimer) {
+      clearTimeout(drainTimer);
+      drainTimer = null;
+    }
     try {
       rl.close();
     } catch {
       // ignore close errors
     }
-    process.exit(exitCode);
+    const exitNow = () => process.exit(exitCode);
+    const safety = setTimeout(exitNow, 500);
+    safety.unref?.();
+    try {
+      process.stdout.write('', () => {
+        clearTimeout(safety);
+        exitNow();
+      });
+    } catch {
+      clearTimeout(safety);
+      exitNow();
+    }
+  }
+
+  function requestEofShutdown() {
+    eofRequested = true;
+    if (inFlight === 0) {
+      shutdown(0);
+      return;
+    }
+    if (!drainTimer) {
+      drainTimer = setTimeout(() => shutdown(0), 5000);
+      drainTimer.unref?.();
+    }
   }
 
   const rl = readline.createInterface({
@@ -61,31 +154,61 @@ export function startMcpServer({
   rl.on('line', async (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
-    let msg;
+    inFlight++;
     try {
-      msg = JSON.parse(trimmed);
-    } catch {
-      send({
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32700, message: 'Parse error' }
-      });
-      return;
-    }
+      let msg;
+      try {
+        msg = JSON.parse(trimmed);
+      } catch {
+        send({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: 'Parse error' }
+        });
+        return;
+      }
 
-    const { id, method, params = {} } = msg;
-    if (id === undefined || id === null) {
-      // JSON-RPC notification (e.g. notifications/initialized) — no response
-      return;
-    }
+      if (!isPlainObject(msg)) {
+        send({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: 'Invalid Request' }
+        });
+        return;
+      }
 
-    try {
+      const { id, method } = msg;
+      if (id === undefined || id === null) {
+        // JSON-RPC notification (e.g. notifications/initialized) — no response
+        return;
+      }
+
+      if (typeof method !== 'string' || method.length === 0) {
+        send({
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32600, message: 'Invalid Request: missing method' }
+        });
+        return;
+      }
+
+      const hasParams = Object.hasOwn(msg, 'params') && msg.params !== undefined;
+      if (hasParams && !isPlainObject(msg.params)) {
+        send({
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: 'Invalid params: expected object' }
+        });
+        return;
+      }
+      const params = hasParams ? msg.params : {};
+
       if (method === 'initialize') {
         send({
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: params.protocolVersion || '2024-11-05',
+            protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2024-11-05',
             capabilities: { tools: {} },
             serverInfo: { name, version }
           }
@@ -115,7 +238,7 @@ export function startMcpServer({
 
       if (method === 'tools/call') {
         const toolName = params.name;
-        const tool = toolMap.get(toolName);
+        const tool = typeof toolName === 'string' ? toolMap.get(toolName) : null;
         if (!tool) {
           send({
             jsonrpc: '2.0',
@@ -124,19 +247,40 @@ export function startMcpServer({
           });
           return;
         }
-        const payload = await tool.handler(params.arguments ?? {}, { projectRoot });
-        send({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
-              }
-            ]
-          }
-        });
+        const toolArgs = params.arguments === undefined ? {} : params.arguments;
+        const validationError = validateToolArgs(tool.inputSchema, toolArgs);
+        if (validationError) {
+          send({
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32602, message: validationError }
+          });
+          return;
+        }
+        try {
+          const payload = await tool.handler(toolArgs, { projectRoot });
+          send({
+            jsonrpc: '2.0',
+            id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
+                }
+              ]
+            }
+          });
+        } catch (err) {
+          send({
+            jsonrpc: '2.0',
+            id,
+            result: {
+              isError: true,
+              content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }]
+            }
+          });
+        }
         return;
       }
 
@@ -148,18 +292,20 @@ export function startMcpServer({
     } catch (err) {
       send({
         jsonrpc: '2.0',
-        id,
-        result: {
-          isError: true,
-          content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }]
-        }
+        id: null,
+        error: { code: -32603, message: err instanceof Error ? err.message : String(err) }
       });
+    } finally {
+      inFlight--;
+      if (eofRequested && inFlight === 0) {
+        shutdown(0);
+      }
     }
   });
 
-  process.stdin.on('end', () => shutdown(0));
-  process.stdin.on('close', () => shutdown(0));
-  rl.on('close', () => shutdown(0));
+  process.stdin.on('end', requestEofShutdown);
+  process.stdin.on('close', requestEofShutdown);
+  rl.on('close', requestEofShutdown);
 
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) {
     try {

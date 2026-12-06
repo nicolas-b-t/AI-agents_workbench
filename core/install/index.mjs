@@ -2,7 +2,7 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
-import { buildInstallPlan, defaultDestination, summarizePlan } from './plan.mjs';
+import { buildInstallPlan, defaultDestination, normalizeVerifyMode, summarizePlan } from './plan.mjs';
 import { runInstall } from './run.mjs';
 
 const SILENT = Object.freeze({
@@ -14,14 +14,6 @@ const SILENT = Object.freeze({
   fail() {},
   review() {}
 });
-
-function normalizeVerifyMode(value) {
-  const mode = value ?? 'full';
-  if (!['full', 'basic', 'none'].includes(mode)) {
-    throw new Error(`Unknown verification mode "${mode}"; expected full, basic, or none`);
-  }
-  return mode;
-}
 
 async function maybeInstallGit(ui, detection, options, interactive) {
   if (detection.git.installed) return { git: detection.git, attempted: null };

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -8,6 +7,7 @@ import {
   writePrivateJsonLF
 } from '../lib/fs-utils.mjs';
 import { LAYOUT_MARKER } from '../lib/workspace-paths.mjs';
+import { runCommandAsync } from './command.mjs';
 import { requireEmptyDestination } from './plan.mjs';
 import { syncWorkspace } from '../compiler/index.mjs';
 import { initConfigFile, resolveGlobalConfigPath } from '../config/index.mjs';
@@ -82,28 +82,22 @@ export async function ensureGlobalConfig(plan) {
   }
 }
 
-export async function linkWorkspaceCli(plan) {
-  const result = process.platform === 'win32'
-    ? spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'npm link'], {
-        cwd: plan.systemRoot,
-        encoding: 'utf8',
-        timeout: 120000,
-        windowsHide: true
-      })
-    : spawnSync('npm', ['link'], {
-        cwd: plan.systemRoot,
-        encoding: 'utf8',
-        timeout: 120000,
-        windowsHide: true
-      });
-  if (result.error) {
-    return { ok: false, command: 'npm link', output: result.error.message };
-  }
-  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim();
+export async function linkWorkspaceCli(plan, { signal, timeoutMs = 120000 } = {}) {
+  const spec = process.platform === 'win32'
+    ? { file: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', 'npm link'] }
+    : { file: 'npm', args: ['link'] };
+
+  const res = await runCommandAsync(spec.file, spec.args, {
+    cwd: plan.systemRoot,
+    timeoutMs,
+    signal
+  });
+  const trimmed = res.tail.trim().slice(-2000);
+  const output = res.error ? (trimmed || res.error) : trimmed;
   return {
-    ok: result.status === 0,
+    ok: res.ok,
     command: 'npm link',
-    output: output.slice(-2000)
+    output
   };
 }
 

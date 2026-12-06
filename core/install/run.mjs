@@ -135,7 +135,8 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
     throwIfAborted();
     if (plan.linkCli) {
       emitPhase('link', 'start');
-      linkResult = await (linkCliRunner ?? linkWorkspaceCli)(plan);
+      linkResult = await (linkCliRunner ?? linkWorkspaceCli)(plan, { signal });
+      throwIfAborted();
       emit('info', `linkCli=${linkResult.ok ? 'ok' : 'failed'} command=${linkResult.command}`);
       if (linkResult.output) emit('warn', linkResult.output);
       emitPhase('link', linkResult.ok ? 'ok' : 'fail', linkResult.command);

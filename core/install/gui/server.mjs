@@ -1,9 +1,10 @@
 import http from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveWorkspacePaths } from '../../lib/workspace-paths.mjs';
+import { normalizeComparePath } from '../../lib/link-utils.mjs';
 import { TARGET_HARNESSES } from '../../compiler/capabilities.mjs';
 import { detectAll, gitInstallCommand, installGit, manualHarnessHint } from '../detect.mjs';
 import { listPayloadFiles } from '../manifest.mjs';
@@ -73,13 +74,27 @@ async function readJsonBody(req) {
 }
 
 function parseCookies(header) {
-  const cookies = {};
+  const cookies = Object.create(null);
   for (const part of String(header ?? '').split(';')) {
     const index = part.indexOf('=');
     if (index === -1) continue;
-    cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+    const key = part.slice(0, index).trim();
+    if (!key) continue;
+    const rawVal = part.slice(index + 1).trim();
+    try {
+      cookies[key] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[key] = rawVal;
+    }
   }
   return cookies;
+}
+
+function safeEqualToken(candidate, expected) {
+  if (typeof candidate !== 'string' || candidate.length === 0) return false;
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 async function detectState(sourceRoot, homeDir) {
@@ -157,6 +172,8 @@ export async function startGuiServer(options = {}) {
   const broker = createJobBroker();
   let idleTimer = null;
   let closing = false;
+  let pickingFolder = false;
+  let lastInstallDest = null;
   const closeWaiters = [];
   const startedAt = Date.now();
 
@@ -173,7 +190,7 @@ export async function startGuiServer(options = {}) {
     const queryToken = url.searchParams.get('token');
     const headerToken = req.headers['x-aiw-token'];
     const cookieToken = parseCookies(req.headers.cookie).aiw_token;
-    return [queryToken, headerToken, cookieToken].some((value) => value === token);
+    return [queryToken, headerToken, cookieToken].some((value) => safeEqualToken(value, token));
   }
 
   function isAllowedHost(req) {
@@ -185,6 +202,18 @@ export async function startGuiServer(options = {}) {
     const origin = req.headers.origin;
     if (!origin) return true;
     return origin === `http://127.0.0.1:${actualPort}` || origin === `http://localhost:${actualPort}`;
+  }
+
+  function isSameOriginFetch(req) {
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (!fetchSite) return true;
+    return fetchSite === 'same-origin' || fetchSite === 'none';
+  }
+
+  function isAllowedFolderTarget(folder) {
+    const normalized = normalizeComparePath(folder);
+    const allowed = [sourceRoot, lastInstallDest].filter(Boolean).map(normalizeComparePath);
+    return allowed.includes(normalized);
   }
 
   async function serveIndex(res) {
@@ -252,7 +281,7 @@ export async function startGuiServer(options = {}) {
 
     if (req.method === 'POST' && url.pathname === '/api/install') {
       if (broker.isRunning()) {
-        return json(res, 409, { ok: false, message: 'An installation is already running' });
+        return json(res, 409, { ok: false, code: 'JOB_RUNNING', message: 'An installation is already running' });
       }
       let validated;
       try {
@@ -284,6 +313,7 @@ export async function startGuiServer(options = {}) {
         },
         reporter
       ).then((result) => {
+        if (result?.dest) lastInstallDest = result.dest;
         if (result.ok) {
           const opened = revealFolder(result.dest);
           if (!opened.ok) {
@@ -309,7 +339,7 @@ export async function startGuiServer(options = {}) {
 
     if (req.method === 'POST' && url.pathname === '/api/install-git') {
       if (broker.isRunning()) {
-        return json(res, 409, { ok: false, message: 'Another task is already running' });
+        return json(res, 409, { ok: false, code: 'JOB_RUNNING', message: 'Another task is already running' });
       }
       const detection = await detectAll({ homeDir });
       if (detection.git.installed) {
@@ -357,6 +387,8 @@ export async function startGuiServer(options = {}) {
         const detail = resGit.tail.trim().split(/\r?\n/).slice(-3).join(' ')
           || `Command failed with exit code ${resGit.exitCode}`;
         handle.fail(detail);
+      }).catch((error) => {
+        handle.fail(error instanceof Error ? error.message : String(error));
       });
 
       return;
@@ -364,22 +396,39 @@ export async function startGuiServer(options = {}) {
 
     if (req.method === 'POST' && url.pathname === '/api/cancel') {
       if (!broker.cancel()) {
-        return json(res, 409, { ok: false, message: 'No installation is running' });
+        return json(res, 409, { ok: false, code: 'NO_ACTIVE_JOB', message: 'No installation is running' });
       }
       return json(res, 202, { ok: true, cancelling: true });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/pick-folder') {
-      return json(res, 200, await selectFolder(10 * 60 * 1000));
+      if (pickingFolder) {
+        return json(res, 409, { ok: false, code: 'PICKER_BUSY', message: 'A folder dialog is already open' });
+      }
+      pickingFolder = true;
+      try {
+        return json(res, 200, await selectFolder(10 * 60 * 1000));
+      } finally {
+        pickingFolder = false;
+      }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/open-folder') {
       const body = await readJsonBody(req);
-      const raw = String(body.path ?? '');
+      if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.path !== 'string') {
+        return json(res, 400, { ok: false, code: 'INVALID_PATH', message: 'Folder path must be a string' });
+      }
+      const raw = body.path;
       const folder = path.resolve(raw);
       const isAbsolute = path.isAbsolute(raw);
-      const folderExists = isAbsolute ? await fs.stat(folder).then((stat) => stat.isDirectory()).catch(() => false) : false;
-      if (!folderExists) return json(res, 400, { ok: false, message: 'Folder does not exist' });
+      if (!isAbsolute) {
+        return json(res, 400, { ok: false, code: 'INVALID_PATH', message: 'Folder path must be absolute' });
+      }
+      if (!isAllowedFolderTarget(folder)) {
+        return json(res, 403, { ok: false, code: 'FORBIDDEN_PATH', message: 'Folder is outside the installer workspace' });
+      }
+      const folderExists = await fs.stat(folder).then((stat) => stat.isDirectory()).catch(() => false);
+      if (!folderExists) return json(res, 400, { ok: false, code: 'FOLDER_MISSING', message: 'Folder does not exist' });
       return json(res, 200, revealFolder(folder));
     }
 
@@ -389,15 +438,20 @@ export async function startGuiServer(options = {}) {
       return;
     }
 
-    return json(res, 404, { ok: false, message: 'Unknown endpoint' });
+    return json(res, 404, { ok: false, code: 'UNKNOWN_ENDPOINT', message: 'Unknown endpoint' });
   }
 
   const server = http.createServer(async (req, res) => {
     resetIdle();
     try {
-      if (!isAllowedHost(req)) return text(res, 403, 'Host not allowed');
-
       const url = new URL(req.url ?? '/', `http://127.0.0.1:${actualPort}`);
+      const isApi = url.pathname.startsWith('/api/');
+      if (!isAllowedHost(req)) {
+        return isApi
+          ? json(res, 403, { ok: false, code: 'HOST_NOT_ALLOWED', message: 'Host not allowed' })
+          : text(res, 403, 'Host not allowed');
+      }
+
       if (url.pathname === '/favicon.ico') {
         res.writeHead(204).end();
         return;
@@ -405,10 +459,17 @@ export async function startGuiServer(options = {}) {
 
       const isPublicAsset = req.method === 'GET' && (url.pathname === '/app.js' || url.pathname === '/styles.css');
       if (!isPublicAsset && !isAuthorized(req, url)) {
-        return text(res, 401, 'Missing or invalid token. Open the URL printed in the terminal.');
+        return isApi
+          ? json(res, 401, { ok: false, code: 'UNAUTHORIZED', message: 'Missing or invalid token. Open the URL printed in the terminal.' })
+          : text(res, 401, 'Missing or invalid token. Open the URL printed in the terminal.');
       }
       if (req.method !== 'GET' && !isAllowedOrigin(req)) {
-        return text(res, 403, 'Origin not allowed');
+        return isApi
+          ? json(res, 403, { ok: false, code: 'ORIGIN_NOT_ALLOWED', message: 'Origin not allowed' })
+          : text(res, 403, 'Origin not allowed');
+      }
+      if (isApi && !isSameOriginFetch(req)) {
+        return json(res, 403, { ok: false, code: 'CROSS_SITE_BLOCKED', message: 'Cross-site request blocked' });
       }
 
       if (url.pathname === '/' || url.pathname === '/index.html') {
@@ -429,7 +490,7 @@ export async function startGuiServer(options = {}) {
         return;
       }
 
-      if (url.pathname.startsWith('/api/')) {
+      if (isApi) {
         return await handleApi(req, res, url);
       }
 
@@ -440,7 +501,11 @@ export async function startGuiServer(options = {}) {
         return;
       }
       const status = Number.isInteger(error?.status) ? error.status : 500;
-      json(res, status, { ok: false, message: error instanceof Error ? error.message : String(error) });
+      json(res, status, {
+        ok: false,
+        code: error?.code ?? 'SERVER_ERROR',
+        message: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 
@@ -453,6 +518,7 @@ export async function startGuiServer(options = {}) {
       for (const resolve of closeWaiters) resolve();
       closeWaiters.length = 0;
     });
+    server.closeAllConnections?.();
     setTimeout(() => {
       for (const resolve of closeWaiters) resolve();
       closeWaiters.length = 0;

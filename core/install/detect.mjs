@@ -1,8 +1,9 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { HARNESS_DEFINITIONS, manualHarnessHint } from '../harnesses/registry.mjs';
+import { runCommandAsync } from './command.mjs';
 
 export { HARNESS_DEFINITIONS, manualHarnessHint };
 
@@ -118,85 +119,21 @@ export function gitInstallCommand(packageManager) {
   return { file: 'brew', args: ['install', 'git'] };
 }
 
-function streamGitInstall(command, { onLog, signal } = {}) {
-  const commandText = `${command.file} ${command.args.join(' ')}`;
-  return new Promise((resolve) => {
-    let child;
-    try {
-      child = spawn(command.file, command.args, { windowsHide: true });
-    } catch (error) {
-      resolve({
-        ok: false,
-        dryRun: false,
-        exitCode: null,
-        aborted: false,
-        command: commandText,
-        tail: '',
-        error: error.message
-      });
-      return;
-    }
-
-    let tail = '';
-    let settled = false;
-    const onData = (chunk) => {
-      const text = String(chunk);
-      tail = `${tail}${text}`.slice(-4000);
-      if (onLog) {
-        for (const line of text.split(/\r?\n/)) {
-          const value = line.trim();
-          if (value) onLog(value.slice(0, 500));
-        }
-      }
-    };
-    const onAbort = () => {
-      try {
-        child.kill();
-      } catch {
-        // The process may already be gone.
-      }
-    };
-    const cleanup = () => {
-      signal?.removeEventListener('abort', onAbort);
-    };
-
-    child.stdout.on('data', onData);
-    child.stderr.on('data', onData);
-    if (signal) {
-      if (signal.aborted) onAbort();
-      else signal.addEventListener('abort', onAbort);
-    }
-
-    child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve({
-        ok: false,
-        dryRun: false,
-        exitCode: null,
-        aborted: Boolean(signal?.aborted),
-        command: commandText,
-        tail,
-        error: error.message
-      });
-    });
-
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve({
-        ok: code === 0 && !signal?.aborted,
-        dryRun: false,
-        exitCode: code,
-        aborted: Boolean(signal?.aborted),
-        command: commandText,
-        tail,
-        error: null
-      });
-    });
+async function streamGitInstall(command, { onLog, signal, timeoutMs = 600000 } = {}) {
+  const res = await runCommandAsync(command.file, command.args, {
+    timeoutMs,
+    onLog,
+    signal
   });
+  return {
+    ok: res.ok,
+    dryRun: false,
+    exitCode: res.exitCode,
+    aborted: res.aborted,
+    command: res.command,
+    tail: res.tail,
+    error: res.timedOut ? 'Git installation timed out' : res.error
+  };
 }
 
 export async function installGit({ packageManager, dryRun = false, quiet = false, onLog, signal } = {}) {

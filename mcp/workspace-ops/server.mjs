@@ -25,7 +25,13 @@ startMcpServer({
         },
         additionalProperties: false
       },
-      handler: async (args, ctx) => scaffoldProject(ctx.projectRoot, args)
+      handler: async (args, ctx) => scaffoldProject(ctx.projectRoot, {
+        slug: args.slug,
+        title: args.title,
+        profile: args.profile,
+        briefPath: args.briefPath,
+        targetDir: args.targetDir
+      })
     },
     {
       name: 'workspace_run_audit',

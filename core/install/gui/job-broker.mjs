@@ -6,8 +6,13 @@ function writeSseEvent(res, event) {
   res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
+function parseLastEventId(headerValue) {
+  const parsed = Number(headerValue);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 /**
- * Single-flight async job coordinator with buffered event replay and SSE fan-out.
+ * Single-flight async job coordinator with bounded event replay and SSE fan-out.
  */
 export function createJobBroker({ maxReplayEvents = 500 } = {}) {
   let activeJob = null;
@@ -18,8 +23,15 @@ export function createJobBroker({ maxReplayEvents = 500 } = {}) {
     if (!targetJob || activeJob !== targetJob) return null;
     const indexed = { seq: ++eventSeq, jobId: targetJob.id, ...event };
     targetJob.events.push(indexed);
+    if (targetJob.events.length > maxReplayEvents) {
+      targetJob.events.shift();
+    }
     for (const client of sseClients) {
-      writeSseEvent(client, indexed);
+      try {
+        writeSseEvent(client, indexed);
+      } catch {
+        sseClients.delete(client);
+      }
     }
     return indexed;
   }
@@ -106,14 +118,17 @@ export function createJobBroker({ maxReplayEvents = 500 } = {}) {
         'X-Accel-Buffering': 'no'
       });
       res.write('retry: 2000\n\n');
-      const lastId = Number(req.headers['last-event-id'] ?? 0);
+      const lastId = parseLastEventId(req.headers['last-event-id']);
       if (activeJob) {
         for (const event of activeJob.events) {
           if (event.seq > lastId) writeSseEvent(res, event);
         }
       }
+      const detach = () => sseClients.delete(res);
       sseClients.add(res);
-      req.on('close', () => sseClients.delete(res));
+      req.on('close', detach);
+      res.on?.('close', detach);
+      res.on?.('error', detach);
     },
 
     closeAll() {

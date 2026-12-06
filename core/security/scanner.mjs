@@ -3,8 +3,14 @@ import path from 'node:path';
 import { ensureWithinRoot, normalizeLF, toPosix, walkFiles } from '../lib/fs-utils.mjs';
 
 const TEXT_EXTENSIONS = new Set([
-  '.md', '.mdx', '.txt', '.json', '.yml', '.yaml', '.toml', '.xml', '.mjs', '.js', '.ts', '.sh'
+  '.md', '.mdx', '.txt', '.json', '.yml', '.yaml', '.toml', '.xml',
+  '.mjs', '.js', '.cjs', '.mts', '.cts', '.ts', '.jsx', '.tsx',
+  '.html', '.htm', '.svg',
+  '.sh', '.bash', '.zsh', '.py', '.ps1', '.psm1', '.psd1', '.bat', '.cmd',
+  '.rb', '.go', '.rs', '.java', '.php', '.sql', '.env'
 ]);
+
+const MAX_SCAN_BYTES = 2 * 1024 * 1024;
 
 export const SECRET_RULES = [
   {
@@ -110,16 +116,27 @@ export async function inventoryTarget(projectRoot, targetSubpath = '.') {
   };
 }
 
-export async function scanSecretsInTarget(projectRoot, targetSubpath = '.') {
+async function scanTargetForRules(projectRoot, targetSubpath, rules) {
   const absTarget = ensureWithinRoot(projectRoot, targetSubpath);
   const files = await walkFiles(absTarget, { includeSymlinks: false });
   const findings = [];
 
   for (const entry of files) {
     if (!isTextFile(entry.relPath)) continue;
-    const content = await fs.readFile(entry.absPath, 'utf8');
     const relFromRoot = toPosix(path.relative(projectRoot, entry.absPath));
-    findings.push(...scanLinesForRules(relFromRoot, content, SECRET_RULES));
+    const stat = await fs.lstat(entry.absPath);
+    if (stat.size > MAX_SCAN_BYTES) {
+      findings.push({
+        ruleId: 'SEC-OVERSIZED',
+        severity: 'high',
+        file: relFromRoot,
+        line: 1,
+        description: `Text file exceeds maximum scan size (${stat.size} > ${MAX_SCAN_BYTES} bytes)`
+      });
+      continue;
+    }
+    const content = await fs.readFile(entry.absPath, 'utf8');
+    findings.push(...scanLinesForRules(relFromRoot, content, rules));
   }
 
   return {
@@ -129,21 +146,10 @@ export async function scanSecretsInTarget(projectRoot, targetSubpath = '.') {
   };
 }
 
+export async function scanSecretsInTarget(projectRoot, targetSubpath = '.') {
+  return scanTargetForRules(projectRoot, targetSubpath, SECRET_RULES);
+}
+
 export async function scanStaticRisksInTarget(projectRoot, targetSubpath = '.') {
-  const absTarget = ensureWithinRoot(projectRoot, targetSubpath);
-  const files = await walkFiles(absTarget, { includeSymlinks: false });
-  const findings = [];
-
-  for (const entry of files) {
-    if (!isTextFile(entry.relPath)) continue;
-    const content = await fs.readFile(entry.absPath, 'utf8');
-    const relFromRoot = toPosix(path.relative(projectRoot, entry.absPath));
-    findings.push(...scanLinesForRules(relFromRoot, content, STATIC_RISK_RULES));
-  }
-
-  return {
-    root: toPosix(path.relative(projectRoot, absTarget) || '.'),
-    scannedFiles: files.length,
-    findings
-  };
+  return scanTargetForRules(projectRoot, targetSubpath, STATIC_RISK_RULES);
 }

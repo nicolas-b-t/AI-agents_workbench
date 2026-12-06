@@ -121,6 +121,7 @@ function readGitHeadShort(repoDir) {
   try {
     return execFileSync('git', ['-C', repoDir, 'rev-parse', '--short', 'HEAD'], {
       encoding: 'utf8',
+      timeout: 5000,
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim();
   } catch {
@@ -271,7 +272,18 @@ export async function scanExternalSources(projectRoot, {
 
         const ovSec = await scanSecretsInTarget(root, relativeItem);
         securityFindings.push(...ovSec.findings);
-        if (ovSec.findings.length > 0) continue;
+        const ovWalked = await walkFiles(itemDir, { includeSymlinks: true });
+        const ovSymlinks = ovWalked.filter((f) => f.isSymlink);
+        for (const sym of ovSymlinks) {
+          securityFindings.push({
+            ruleId: 'SEC-SYMLINK',
+            severity: 'high',
+            file: `${relativeItem}/${sym.relPath}`,
+            line: 1,
+            description: 'Symlink found inside untrusted external override directory'
+          });
+        }
+        if (ovSec.findings.length > 0 || ovSymlinks.length > 0) continue;
 
         const skillMd = path.join(itemDir, 'SKILL.md');
         if (await exists(skillMd)) {

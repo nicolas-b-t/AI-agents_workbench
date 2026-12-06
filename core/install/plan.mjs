@@ -11,12 +11,35 @@ export const WORKSPACE_NAME = 'ai-agents_workbench';
 export const BASELINE_STANDARDS = Object.freeze(['STD-PMBOK', 'STD-ASD-STE100']);
 export const VERIFY_MODES = Object.freeze(['full', 'basic', 'none']);
 
+export function normalizeVerifyMode(value) {
+  const mode = value === undefined || value === null ? 'full' : value;
+  if (typeof mode !== 'string' || !VERIFY_MODES.includes(mode)) {
+    const error = new Error(`Unknown verification mode "${mode}"; expected full, basic, or none`);
+    error.code = 'INVALID_VERIFY_MODE';
+    error.status = 400;
+    throw error;
+  }
+  return mode;
+}
+
 export function normalizeInstallOptions(body = {}) {
-  const harnesses = Array.isArray(body.harnesses)
-    ? body.harnesses.filter((id) => TARGET_HARNESSES.includes(id))
-    : undefined;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    const error = new Error('Install options must be a JSON object');
+    error.code = 'INVALID_OPTIONS';
+    error.status = 400;
+    throw error;
+  }
+  if (body.dest !== undefined && body.dest !== null && typeof body.dest !== 'string') {
+    const error = new Error('Destination path must be a string');
+    error.code = 'INVALID_DESTINATION';
+    error.status = 400;
+    throw error;
+  }
+  const harnesses = body.harnesses === undefined || body.harnesses === null
+    ? undefined
+    : body.harnesses;
   return {
-    dest: String(body.dest ?? '').trim(),
+    dest: typeof body.dest === 'string' ? body.dest.trim() : '',
     harnesses,
     copyLinks: Boolean(body.copyLinks),
     merge: Boolean(body.merge),
@@ -24,7 +47,7 @@ export function normalizeInstallOptions(body = {}) {
     wireCopy: Boolean(body.wireCopy),
     globalConfig: Boolean(body.globalConfig),
     linkCli: Boolean(body.linkCli),
-    verify: VERIFY_MODES.includes(body.verify) ? body.verify : 'full'
+    verify: normalizeVerifyMode(body.verify)
   };
 }
 

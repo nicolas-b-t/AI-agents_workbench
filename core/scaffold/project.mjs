@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ensureWithinRoot, exists, normalizeLF, writeJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
+import { normalizeComparePath } from '../lib/link-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 
@@ -22,17 +23,23 @@ export async function scaffoldProject(projectRoot, {
     throw new Error('Module "scaffolding" is disabled in effective configuration');
   }
 
-  if (!slug || !SLUG_RE.test(slug) || slug.length > 64) {
+  if (typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 64) {
     throw new Error(`Invalid project slug "${slug}": must be lowercase ASCII kebab-case <= 64 chars`);
   }
-  if (!title || String(title).trim().length === 0) {
-    throw new Error('Missing required project title');
+  if (typeof title !== 'string' || title.trim().length === 0 || /[\r\n]/.test(title)) {
+    throw new Error('Missing or invalid project title');
   }
   if (!['light', 'standard', 'full'].includes(profile)) {
     throw new Error(`Invalid profile "${profile}": expected light | standard | full`);
   }
+  if (typeof targetDir !== 'string' || !targetDir.trim()) {
+    throw new Error('Target directory must be a non-empty relative path');
+  }
 
   const parentAbs = ensureWithinRoot(root, targetDir);
+  if (normalizeComparePath(parentAbs) === normalizeComparePath(root)) {
+    throw new Error('Choose a target directory inside a workspace subfolder (e.g. projects)');
+  }
   const projectAbs = ensureWithinRoot(root, path.join(parentAbs, slug));
   if (installed) {
     const relativeToSystem = path.relative(systemRoot, projectAbs);
