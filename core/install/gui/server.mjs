@@ -2,20 +2,27 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { resolveWorkspacePaths } from '../../lib/workspace-paths.mjs';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveWorkspacePaths } from '../../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../../compiler/capabilities.mjs';
-import { detectAll, gitInstallCommand, manualHarnessHint } from '../detect.mjs';
+import { detectAll, gitInstallCommand, installGit, manualHarnessHint } from '../detect.mjs';
 import { listPayloadFiles } from '../manifest.mjs';
-import { buildInstallPlan, defaultDestination } from '../plan.mjs';
+import {
+  buildInstallCommands,
+  buildInstallPlan,
+  defaultDestination,
+  normalizeInstallOptions,
+  summarizePlan,
+  VERIFY_MODES
+} from '../plan.mjs';
 import { previewWire, summarizeWire } from '../apply.mjs';
 import { runInstall } from '../run.mjs';
+import { createJobBroker } from './job-broker.mjs';
+import { openBrowser as defaultOpenBrowser, openFolder as defaultOpenFolder, pickFolder as defaultPickFolder } from './platform-shell.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const BODY_LIMIT = 64 * 1024;
-const VERIFY_MODES = Object.freeze(['full', 'basic', 'none']);
 
 const CONTENT_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -75,55 +82,6 @@ function parseCookies(header) {
   return cookies;
 }
 
-function normalizeOptions(body = {}) {
-  const harnesses = Array.isArray(body.harnesses)
-    ? body.harnesses.filter((id) => TARGET_HARNESSES.includes(id))
-    : undefined;
-  return {
-    dest: String(body.dest ?? '').trim(),
-    harnesses,
-    copyLinks: Boolean(body.copyLinks),
-    merge: Boolean(body.merge),
-    wire: Boolean(body.wire),
-    wireCopy: Boolean(body.wireCopy),
-    globalConfig: Boolean(body.globalConfig),
-    linkCli: Boolean(body.linkCli),
-    verify: VERIFY_MODES.includes(body.verify) ? body.verify : 'full'
-  };
-}
-
-function summarizePlan(plan) {
-  return {
-    dest: plan.dest,
-    name: plan.name,
-    version: plan.version,
-    harnesses: plan.harnesses,
-    harnessesChanged: plan.harnessesChanged,
-    localConfig: Boolean(plan.localConfig),
-    payloadTotal: plan.payloadTotal,
-    skippedCount: plan.skippedCount,
-    modules: plan.modules.map((module) => module.id),
-    baselineStandards: plan.baselineStandards,
-    wire: plan.wire,
-    wireCopy: plan.wireCopy,
-    globalConfig: plan.globalConfig,
-    linkCli: plan.linkCli,
-    warnings: plan.warnings
-  };
-}
-
-function buildCommands(plan, verify) {
-  const commands = [
-    { label: 'Copy template', command: `${plan.payloadTotal} files to ${plan.dest}` },
-    { label: 'Generate adapters and maps', command: 'node .aiw/core/cli.mjs sync' }
-  ];
-  if (verify !== 'none') commands.push({ label: 'Verify installation', command: `verification: ${verify}` });
-  if (plan.globalConfig) commands.push({ label: 'Global config', command: 'node core/cli.mjs config init --global' });
-  if (plan.wire) commands.push({ label: 'Wire skills', command: `node core/cli.mjs wire --apply${plan.wireCopy ? ' --copy' : ''}` });
-  if (plan.linkCli) commands.push({ label: 'Global aiw link', command: 'npm link' });
-  return commands;
-}
-
 async function detectState(sourceRoot, homeDir) {
   const detection = await detectAll({ homeDir });
   let payloadTotal = 0;
@@ -172,126 +130,41 @@ async function detectState(sourceRoot, homeDir) {
   };
 }
 
-function pickFolderCommand(platform) {
-  if (platform === 'win32') {
-    const script = [
-      'Add-Type -AssemblyName System.Windows.Forms',
-      '$dialog = New-Object System.Windows.Forms.FolderBrowserDialog',
-      "$dialog.Description = 'Select the installation folder'",
-      '$dialog.UseDescriptionForTitle = $true',
-      'if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {',
-      '  [Console]::Out.Write($dialog.SelectedPath)',
-      '}'
-    ].join('; ');
-    return { file: 'powershell.exe', args: ['-NoProfile', '-STA', '-Command', script] };
-  }
-  if (platform === 'darwin') {
-    return {
-      file: 'osascript',
-      args: ['-e', 'POSIX path of (choose folder with prompt "Select the installation folder")']
-    };
-  }
-  return { file: 'zenity', args: ['--file-selection', '--directory', '--title=Select the installation folder'] };
-}
-
-function runChild(file, args, timeoutMs) {
-  return new Promise((resolve) => {
-    let stdout = '';
-    let stderr = '';
-    let settled = false;
-    const child = spawn(file, args, { windowsHide: true });
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      child.kill();
-      resolve({ ok: false, reason: 'The folder dialog timed out' });
-    }, timeoutMs);
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({ ok: false, reason: error.code === 'ENOENT' ? `${file} is not available` : error.message });
-    });
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      const value = stdout.trim();
-      if (code === 0 && value) resolve({ ok: true, path: value });
-      else resolve({ ok: false, reason: stderr.trim() || 'No folder selected' });
-    });
-  });
-}
-
-function openBrowser(url) {
-  const command = process.platform === 'win32'
-    ? { file: 'cmd.exe', args: ['/d', '/s', '/c', 'start', '""', url] }
-    : process.platform === 'darwin'
-      ? { file: 'open', args: [url] }
-      : { file: 'xdg-open', args: [url] };
-  try {
-    const child = spawn(command.file, command.args, { detached: true, stdio: 'ignore', windowsHide: true });
-    child.on('error', () => {});
-    child.unref();
-  } catch {
-    // The URL is printed, so the operator can open it manually.
-  }
-}
-
-function openFolder(folder) {
-  const command = process.platform === 'win32'
-    ? { file: 'explorer.exe', args: [folder] }
-    : process.platform === 'darwin'
-      ? { file: 'open', args: [folder] }
-      : { file: 'xdg-open', args: [folder] };
-  try {
-    const child = spawn(command.file, command.args, { detached: true, stdio: 'ignore', windowsHide: true });
-    child.on('error', () => {});
-    child.unref();
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, reason: error.message };
-  }
+function planOptionsFromBody(body, homeDir) {
+  return {
+    dest: body.dest || undefined,
+    harnesses: body.harnesses,
+    copyLinks: body.copyLinks,
+    merge: body.merge,
+    wire: body.wire,
+    wireCopy: body.wireCopy,
+    globalConfig: body.globalConfig,
+    linkCli: body.linkCli,
+    homeDir
+  };
 }
 
 export async function startGuiServer(options = {}) {
   const { systemRoot: sourceRoot } = resolveWorkspacePaths(options.sourceRoot ?? path.resolve(HERE, '..', '..', '..'));
-  const revealFolder = options.openFolder ?? openFolder;
+  const revealFolder = options.openFolder ?? defaultOpenFolder;
+  const launchBrowser = options.openBrowser ?? defaultOpenBrowser;
+  const selectFolder = options.pickFolder ?? defaultPickFolder;
   const homeDir = options.homeDir;
   const port = Number.isInteger(options.port) ? options.port : 0;
   const idleMs = options.idleMs ?? 30 * 60 * 1000;
   const token = randomBytes(24).toString('hex');
 
-  let activeJob = null;
+  const broker = createJobBroker();
   let idleTimer = null;
   let closing = false;
-  let eventSeq = 0;
-  const sseClients = new Set();
   const closeWaiters = [];
   const startedAt = Date.now();
-
-  const job = () => activeJob;
-
-  function emit(event) {
-    if (!activeJob) return;
-    const indexed = { seq: ++eventSeq, jobId: activeJob.id, ...event };
-    activeJob.events.push(indexed);
-    for (const client of sseClients) writeEvent(client, indexed);
-  }
-
-  function writeEvent(res, event) {
-    res.write(`id: ${event.seq}\n`);
-    res.write(`event: ${event.type}\n`);
-    res.write(`data: ${JSON.stringify(event)}\n\n`);
-  }
 
   function resetIdle() {
     if (idleMs <= 0) return;
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (!activeJob || activeJob.status !== 'running') shutdown();
+      if (!broker.isRunning()) shutdown();
     }, idleMs);
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   }
@@ -327,66 +200,38 @@ export async function startGuiServer(options = {}) {
     res.end(body);
   }
 
+  async function buildValidatedPlan(req) {
+    const body = normalizeInstallOptions(await readJsonBody(req));
+    const plan = await buildInstallPlan(sourceRoot, planOptionsFromBody(body, homeDir));
+    return { body, plan };
+  }
+
   async function handleApi(req, res, url) {
     if (req.method === 'GET' && url.pathname === '/api/state') {
-      const state = await detectState(sourceRoot, homeDir);
-      return json(res, 200, state);
+      return json(res, 200, await detectState(sourceRoot, homeDir));
     }
 
     if (req.method === 'GET' && url.pathname === '/api/result') {
-      if (!activeJob) return json(res, 200, { status: 'idle', result: null, error: null, events: [] });
-      return json(res, 200, {
-        jobId: activeJob.id,
-        kind: activeJob.kind ?? 'install',
-        status: activeJob.status,
-        result: activeJob.result,
-        error: activeJob.error,
-        events: activeJob.events.slice(-500)
-      });
+      return json(res, 200, broker.getSnapshot());
     }
 
     if (req.method === 'GET' && url.pathname === '/api/events') {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-store',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no'
-      });
-      res.write('retry: 2000\n\n');
-      const lastId = Number(req.headers['last-event-id'] ?? 0);
-      if (activeJob) {
-        for (const event of activeJob.events) {
-          if (event.seq > lastId) writeEvent(res, event);
-        }
-      }
-      const client = res;
-      sseClients.add(client);
-      req.on('close', () => sseClients.delete(client));
+      broker.attachSse(req, res);
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/api/validate') {
-      const body = normalizeOptions(await readJsonBody(req));
-      let plan;
+      let validated;
       try {
-        plan = await buildInstallPlan(sourceRoot, {
-          dest: body.dest || undefined,
-          harnesses: body.harnesses,
-          copyLinks: body.copyLinks,
-          merge: body.merge,
-          wire: body.wire,
-          wireCopy: body.wireCopy,
-          globalConfig: body.globalConfig,
-          linkCli: body.linkCli,
-          homeDir
-        });
+        validated = await buildValidatedPlan(req);
       } catch (error) {
-        return json(res, 400, {
+        return json(res, error.status ?? 400, {
           ok: false,
           code: error.code ?? 'PLAN_ERROR',
           message: error.message
         });
       }
+      const { body, plan } = validated;
 
       let wirePreview = null;
       if (plan.wire) {
@@ -401,50 +246,32 @@ export async function startGuiServer(options = {}) {
         ok: true,
         plan: summarizePlan(plan),
         wirePreview,
-        commands: buildCommands(plan, body.verify)
+        commands: buildInstallCommands(plan, body.verify)
       });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/install') {
-      if (activeJob && activeJob.status === 'running') {
+      if (broker.isRunning()) {
         return json(res, 409, { ok: false, message: 'An installation is already running' });
       }
-      const body = normalizeOptions(await readJsonBody(req));
-      let plan;
+      let validated;
       try {
-        plan = await buildInstallPlan(sourceRoot, {
-          dest: body.dest || undefined,
-          harnesses: body.harnesses,
-          copyLinks: body.copyLinks,
-          merge: body.merge,
-          wire: body.wire,
-          wireCopy: body.wireCopy,
-          globalConfig: body.globalConfig,
-          linkCli: body.linkCli,
-          homeDir
-        });
+        validated = await buildValidatedPlan(req);
       } catch (error) {
-        return json(res, 400, { ok: false, code: error.code ?? 'PLAN_ERROR', message: error.message });
+        return json(res, error.status ?? 400, {
+          ok: false,
+          code: error.code ?? 'PLAN_ERROR',
+          message: error.message
+        });
       }
-
-      const controller = new AbortController();
-      activeJob = {
-        id: randomBytes(6).toString('hex'),
-        status: 'running',
-        events: [],
-        result: null,
-        error: null,
-        controller,
-        startedAt: Date.now()
-      };
-      const current = activeJob;
-
-      json(res, 202, { ok: true, jobId: current.id });
+      const { body, plan } = validated;
+      const handle = broker.start({ kind: 'install' });
+      json(res, 202, { ok: true, jobId: handle.job.id });
 
       const reporter = {
-        log: ({ level, message }) => emit({ type: 'log', level, message }),
-        phase: ({ id, status, detail }) => emit({ type: 'phase', id, status, detail }),
-        check: (entry) => emit({ type: 'check', name: entry.name, ok: entry.ok, detail: entry.detail ?? null })
+        log: ({ level, message }) => handle.emit({ type: 'log', level, message }),
+        phase: ({ id, status, detail }) => handle.emit({ type: 'phase', id, status, detail }),
+        check: (entry) => handle.emit({ type: 'check', name: entry.name, ok: entry.ok, detail: entry.detail ?? null })
       };
 
       runInstall(
@@ -453,27 +280,27 @@ export async function startGuiServer(options = {}) {
           verifyMode: body.verify,
           yes: true,
           confirmWire: async () => true,
-          signal: controller.signal
+          signal: handle.job.controller.signal
         },
         reporter
       ).then((result) => {
-        if (current.status !== 'running') return;
-        current.status = 'done';
-        current.result = result;
         if (result.ok) {
           const opened = revealFolder(result.dest);
-          if (!opened.ok) emit({ type: 'log', level: 'warn', message: `Open the workspace from the result panel: ${opened.reason}` });
+          if (!opened.ok) {
+            handle.emit({ type: 'log', level: 'warn', message: `Open the workspace from the result panel: ${opened.reason}` });
+          }
         }
-        emit({ type: 'done', ok: result.ok, dest: result.dest, logPaths: result.logs?.written ?? [] });
+        handle.complete(result, {
+          type: 'done',
+          ok: result.ok,
+          dest: result.dest,
+          logPaths: result.logs?.written ?? []
+        });
       }).catch((error) => {
-        if (current.status !== 'running') return;
         if (error?.code === 'ABORT_ERR') {
-          current.status = 'cancelled';
-          emit({ type: 'cancelled', message: 'Installation cancelled' });
+          handle.cancel('Installation cancelled');
         } else {
-          current.status = 'error';
-          current.error = error instanceof Error ? error.message : String(error);
-          emit({ type: 'failed', message: current.error });
+          handle.fail(error instanceof Error ? error.message : String(error));
         }
       });
 
@@ -481,7 +308,7 @@ export async function startGuiServer(options = {}) {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/install-git') {
-      if (activeJob && activeJob.status === 'running') {
+      if (broker.isRunning()) {
         return json(res, 409, { ok: false, message: 'Another task is already running' });
       }
       const detection = await detectAll({ homeDir });
@@ -502,96 +329,48 @@ export async function startGuiServer(options = {}) {
 
       const spec = gitInstallCommand(detection.packageManager);
       const command = `${spec.file} ${spec.args.join(' ')}`;
-      const controller = new AbortController();
-      activeJob = {
-        id: randomBytes(6).toString('hex'),
-        kind: 'git',
-        status: 'running',
-        events: [],
-        result: null,
-        error: null,
-        controller,
-        startedAt: Date.now()
-      };
-      const current = activeJob;
-      json(res, 202, { ok: true, jobId: current.id, command });
-      emit({ type: 'log', level: 'info', message: `running ${command}` });
+      const handle = broker.start({ kind: 'git' });
+      json(res, 202, { ok: true, jobId: handle.job.id, command });
+      handle.emit({ type: 'log', level: 'info', message: `running ${command}` });
 
-      let child;
-      try {
-        child = spawn(spec.file, spec.args, { windowsHide: true });
-      } catch (error) {
-        current.status = 'error';
-        current.error = error.message;
-        emit({ type: 'failed', message: current.error });
-        return;
-      }
-
-      let tail = '';
-      const onData = (chunk) => {
-        const text = String(chunk);
-        tail = `${tail}${text}`.slice(-4000);
-        for (const line of text.split(/\r?\n/)) {
-          const value = line.trim();
-          if (value) emit({ type: 'log', level: 'info', message: value.slice(0, 500) });
+      installGit({
+        packageManager: detection.packageManager,
+        onLog: (line) => handle.emit({ type: 'log', level: 'info', message: line }),
+        signal: handle.job.controller.signal
+      }).then(async (resGit) => {
+        if (resGit.aborted) {
+          handle.cancel('Git installation cancelled');
+          return;
         }
-      };
-      child.stdout.on('data', onData);
-      child.stderr.on('data', onData);
-
-      const onAbort = () => {
-        try {
-          child.kill();
-        } catch {
-          // The process may already be gone.
-        }
-      };
-      controller.signal.addEventListener('abort', onAbort);
-
-      child.on('error', (error) => {
-        controller.signal.removeEventListener('abort', onAbort);
-        if (current.status !== 'running') return;
-        current.status = 'error';
-        current.error = error.message;
-        emit({ type: 'failed', message: current.error });
-      });
-
-      child.on('close', async (code) => {
-        controller.signal.removeEventListener('abort', onAbort);
-        if (current.status !== 'running') return;
-        if (controller.signal.aborted) {
-          current.status = 'cancelled';
-          emit({ type: 'cancelled', message: 'Git installation cancelled' });
+        if (resGit.error) {
+          handle.fail(resGit.error);
           return;
         }
         const refreshed = await detectAll({ homeDir });
-        if (code === 0 && refreshed.git.installed) {
-          current.status = 'done';
-          current.result = { ok: true, git: refreshed.git, command };
-          emit({ type: 'done', ok: true, git: refreshed.git });
-        } else {
-          current.status = 'error';
-          current.error = tail.trim().split(/\r?\n/).slice(-3).join(' ') || `Command failed with exit code ${code}`;
-          emit({ type: 'failed', message: current.error });
+        if (resGit.ok && refreshed.git.installed) {
+          handle.complete(
+            { ok: true, git: refreshed.git, command },
+            { type: 'done', ok: true, git: refreshed.git }
+          );
+          return;
         }
+        const detail = resGit.tail.trim().split(/\r?\n/).slice(-3).join(' ')
+          || `Command failed with exit code ${resGit.exitCode}`;
+        handle.fail(detail);
       });
 
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/api/cancel') {
-      if (!activeJob || activeJob.status !== 'running') {
+      if (!broker.cancel()) {
         return json(res, 409, { ok: false, message: 'No installation is running' });
       }
-      activeJob.controller.abort();
-      emit({ type: 'log', level: 'warn', message: 'cancel requested' });
       return json(res, 202, { ok: true, cancelling: true });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/pick-folder') {
-      const dialog = pickFolderCommand(process.platform);
-      const result = await runChild(dialog.file, dialog.args, 10 * 60 * 1000);
-      return json(res, 200, result);
+      return json(res, 200, await selectFolder(10 * 60 * 1000));
     }
 
     if (req.method === 'POST' && url.pathname === '/api/open-folder') {
@@ -599,8 +378,8 @@ export async function startGuiServer(options = {}) {
       const raw = String(body.path ?? '');
       const folder = path.resolve(raw);
       const isAbsolute = path.isAbsolute(raw);
-      const exists = isAbsolute ? await fs.stat(folder).then((stat) => stat.isDirectory()).catch(() => false) : false;
-      if (!exists) return json(res, 400, { ok: false, message: 'Folder does not exist' });
+      const folderExists = isAbsolute ? await fs.stat(folder).then((stat) => stat.isDirectory()).catch(() => false) : false;
+      if (!folderExists) return json(res, 400, { ok: false, message: 'Folder does not exist' });
       return json(res, 200, revealFolder(folder));
     }
 
@@ -669,9 +448,7 @@ export async function startGuiServer(options = {}) {
     if (closing) return;
     closing = true;
     if (idleTimer) clearTimeout(idleTimer);
-    if (activeJob?.status === 'running') activeJob.controller.abort();
-    for (const client of sseClients) client.end();
-    sseClients.clear();
+    broker.closeAll();
     server.close(() => {
       for (const resolve of closeWaiters) resolve();
       closeWaiters.length = 0;
@@ -691,7 +468,7 @@ export async function startGuiServer(options = {}) {
   const url = `http://127.0.0.1:${actualPort}/?token=${token}`;
   resetIdle();
 
-  if (options.open !== false) openBrowser(url);
+  if (options.open !== false) launchBrowser(url);
 
   return {
     url,
@@ -699,7 +476,7 @@ export async function startGuiServer(options = {}) {
     token,
     sourceRoot,
     startedAt,
-    openFolder,
+    openFolder: revealFolder,
     async close() {
       if (!server.listening) return;
       shutdown();
@@ -713,7 +490,7 @@ export async function startGuiServer(options = {}) {
       return new Promise((resolve) => server.once('close', resolve));
     },
     getJob() {
-      return job();
+      return broker.getJob();
     }
   };
 }

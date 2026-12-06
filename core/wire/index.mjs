@@ -14,18 +14,12 @@ import {
 } from '../lib/link-utils.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 import { filterByIncludeExclude } from '../modules/registry.mjs';
+import { resolveHarnessWireDirs } from '../harnesses/registry.mjs';
 
 export const MANAGED_MARKER_FILE = '.aiw-managed-wire.json';
 
 export function resolveUserConfigDirs(homeDir = os.homedir()) {
-  return {
-    antigravity: path.join(homeDir, '.gemini', 'antigravity'),
-    'claude-code': path.join(homeDir, '.claude'),
-    codex: path.join(homeDir, '.codex'),
-    opencode: path.join(homeDir, '.config', 'opencode'),
-    dsh: path.join(homeDir, '.dsh'),
-    chatgpt: path.join(homeDir, '.agents')
-  };
+  return resolveHarnessWireDirs(homeDir);
 }
 
 export async function inspectDestinationOwnership(destPath, expectedSource) {

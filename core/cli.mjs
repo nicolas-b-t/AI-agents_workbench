@@ -22,31 +22,55 @@ import { installWorkspace } from './install/index.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
-const BOOLEAN_FLAGS = new Set([
-  'check',
-  'copy-links',
-  'apply',
-  'unwire',
-  'dry-run',
-  'copy',
-  'json',
-  'portability',
-  'strict',
-  'global',
-  'local',
-  'force',
-  'yes',
-  'merge',
-  'install-deps',
-  'wire',
-  'wire-copy',
-  'global-config',
-  'link-cli',
-  'gui',
-  'no-open'
-]);
+const GLOBAL_BOOLEAN_FLAGS = new Set(['json']);
+const GLOBAL_VALUE_FLAGS = new Set(['project', 'config', 'home']);
+const COMMAND_BOOLEAN_FLAGS = Object.freeze({
+  sync: new Set(['check', 'copy-links']),
+  modules: new Set(['global', 'local']),
+  config: new Set(['global', 'local', 'force']),
+  wire: new Set(['apply', 'unwire', 'dry-run', 'copy']),
+  scan: new Set([]),
+  kb: new Set([]),
+  audit: new Set(['portability', 'strict']),
+  scaffold: new Set([]),
+  install: new Set([
+    'copy-links',
+    'yes',
+    'dry-run',
+    'merge',
+    'install-deps',
+    'wire',
+    'wire-copy',
+    'global-config',
+    'link-cli',
+    'gui',
+    'no-open'
+  ])
+});
+
+function detectCommand(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i];
+    if (token.startsWith('--')) {
+      if (token.includes('=')) continue;
+      const key = token.slice(2);
+      if (GLOBAL_VALUE_FLAGS.has(key) && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) {
+        i++;
+      }
+      continue;
+    }
+    if (token.startsWith('-')) continue;
+    return token;
+  }
+  return undefined;
+}
 
 function parseFlags(argv) {
+  const cmd = detectCommand(argv);
+  const booleanFlags = new Set([
+    ...GLOBAL_BOOLEAN_FLAGS,
+    ...(COMMAND_BOOLEAN_FLAGS[cmd] ?? [])
+  ]);
   const flags = {};
   const positionals = [];
   for (let i = 0; i < argv.length; i++) {
@@ -58,7 +82,7 @@ function parseFlags(argv) {
       } else {
         const key = token.slice(2);
         const next = argv[i + 1];
-        if (!BOOLEAN_FLAGS.has(key) && next !== undefined && !next.startsWith('--')) {
+        if (!booleanFlags.has(key) && next !== undefined && !next.startsWith('--')) {
           flags[key] = next;
           i++;
         } else {
@@ -408,16 +432,14 @@ async function main() {
   }
 
   if (cmd === 'scaffold') {
-    const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir });
-    if (effective.modules.scaffolding.enabled === false) {
-      throw new Error('Module "scaffolding" is disabled in effective configuration');
-    }
     const res = await scaffoldProject(root, {
       slug: String(flags.slug || ''),
       title: String(flags.title || ''),
       profile: typeof flags.profile === 'string' ? flags.profile : 'standard',
       briefPath: flags.brief,
-      targetDir: typeof flags['target-dir'] === 'string' ? flags['target-dir'] : 'projects'
+      targetDir: typeof flags['target-dir'] === 'string' ? flags['target-dir'] : 'projects',
+      globalConfigPath,
+      homeDir
     });
     console.log(JSON.stringify(res, null, 2));
     return;

@@ -9,6 +9,56 @@ import { listPayloadFiles } from './manifest.mjs';
 
 export const WORKSPACE_NAME = 'ai-agents_workbench';
 export const BASELINE_STANDARDS = Object.freeze(['STD-PMBOK', 'STD-ASD-STE100']);
+export const VERIFY_MODES = Object.freeze(['full', 'basic', 'none']);
+
+export function normalizeInstallOptions(body = {}) {
+  const harnesses = Array.isArray(body.harnesses)
+    ? body.harnesses.filter((id) => TARGET_HARNESSES.includes(id))
+    : undefined;
+  return {
+    dest: String(body.dest ?? '').trim(),
+    harnesses,
+    copyLinks: Boolean(body.copyLinks),
+    merge: Boolean(body.merge),
+    wire: Boolean(body.wire),
+    wireCopy: Boolean(body.wireCopy),
+    globalConfig: Boolean(body.globalConfig),
+    linkCli: Boolean(body.linkCli),
+    verify: VERIFY_MODES.includes(body.verify) ? body.verify : 'full'
+  };
+}
+
+export function summarizePlan(plan) {
+  return {
+    dest: plan.dest,
+    name: plan.name,
+    version: plan.version,
+    harnesses: plan.harnesses,
+    harnessesChanged: Boolean(plan.harnessesChanged),
+    localConfig: Boolean(plan.localConfig),
+    modules: plan.modules.map((module) => module.id),
+    baselineStandards: plan.baselineStandards,
+    payloadTotal: plan.payloadTotal,
+    skippedCount: plan.skippedCount,
+    wire: plan.wire,
+    wireCopy: plan.wireCopy,
+    globalConfig: plan.globalConfig,
+    linkCli: plan.linkCli,
+    warnings: plan.warnings
+  };
+}
+
+export function buildInstallCommands(plan, verify) {
+  const commands = [
+    { label: 'Copy template', command: `${plan.payloadTotal} files to ${plan.dest}` },
+    { label: 'Generate adapters and maps', command: 'node .aiw/core/cli.mjs sync' }
+  ];
+  if (verify !== 'none') commands.push({ label: 'Verify installation', command: `verification: ${verify}` });
+  if (plan.globalConfig) commands.push({ label: 'Global config', command: 'node .aiw/core/cli.mjs config init --global' });
+  if (plan.wire) commands.push({ label: 'Wire skills', command: `node .aiw/core/cli.mjs wire --apply${plan.wireCopy ? ' --copy' : ''}` });
+  if (plan.linkCli) commands.push({ label: 'Global aiw link', command: 'npm link' });
+  return commands;
+}
 
 export function expandHome(value) {
   if (!value) return value;

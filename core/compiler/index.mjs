@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ensureWithinRoot, exists, normalizeLF, readTextLF, toPosix, writeJsonLF, writePrivateJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
 import { renderXmlDocument } from '../lib/xml-map.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
-import { HARNESS_PROMPT_CAPS_BYTES } from './capabilities.mjs';
+import { HARNESS_PROMPT_CAPS_BYTES, LOCAL_MCP_OUTPUTS } from '../harnesses/registry.mjs';
 import { emitAntigravity } from './emitters/antigravity.mjs';
 import { emitClaudeCode } from './emitters/claude-code.mjs';
 import { emitCodex } from './emitters/codex.mjs';
@@ -22,15 +22,6 @@ const EMITTERS = {
   opencode: emitOpencode,
   dsh: emitDsh,
   chatgpt: emitChatgpt
-};
-
-const LOCAL_MCP_OUTPUTS = {
-  antigravity: ['adapters/antigravity/mcp_config.json', 'antigravity.mcp_config.json'],
-  'claude-code': ['adapters/claude-code/.mcp.json', 'claude-code.mcp.json'],
-  codex: ['adapters/codex/.codex/config.toml', 'codex.config.toml'],
-  opencode: ['adapters/opencode/opencode.json', 'opencode.json'],
-  dsh: ['adapters/dsh/cordis.patch.yml', 'dsh.cordis.patch.yml'],
-  chatgpt: ['adapters/chatgpt/mcp.json', 'chatgpt.mcp.json']
 };
 
 function rejectSourceFindings(summary, diagnostics) {

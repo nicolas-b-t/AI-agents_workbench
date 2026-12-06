@@ -1,59 +1,10 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { exists } from '../lib/fs-utils.mjs';
+import { HARNESS_DEFINITIONS, manualHarnessHint } from '../harnesses/registry.mjs';
 
-export const HARNESS_DEFINITIONS = Object.freeze([
-  Object.freeze({
-    id: 'antigravity',
-    name: 'Antigravity',
-    commands: Object.freeze(['agy', 'antigravity']),
-    configDirs: Object.freeze(['.gemini/antigravity'])
-  }),
-  Object.freeze({
-    id: 'claude-code',
-    name: 'Claude Code',
-    commands: Object.freeze(['claude']),
-    configDirs: Object.freeze(['.claude'])
-  }),
-  Object.freeze({
-    id: 'codex',
-    name: 'Codex',
-    commands: Object.freeze(['codex']),
-    configDirs: Object.freeze(['.codex'])
-  }),
-  Object.freeze({
-    id: 'opencode',
-    name: 'OpenCode',
-    commands: Object.freeze(['opencode']),
-    configDirs: Object.freeze(['.config/opencode'])
-  }),
-  Object.freeze({
-    id: 'dsh',
-    name: 'DeepSeek Harness',
-    commands: Object.freeze(['dsh']),
-    configDirs: Object.freeze(['.dsh'])
-  }),
-  Object.freeze({
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    commands: Object.freeze([]),
-    configDirs: Object.freeze(['.agents'])
-  })
-]);
-
-const MANUAL_HARNESS_HINTS = Object.freeze({
-  antigravity: 'Install Antigravity and add its command to PATH.',
-  'claude-code': 'Install Claude Code and add its command to PATH.',
-  codex: 'Install the Codex CLI and add it to PATH.',
-  opencode: 'Install OpenCode and add it to PATH.',
-  dsh: 'Install DeepSeek Harness and add it to PATH.',
-  chatgpt: 'ChatGPT Desktop has no CLI; configure it with the adapter files after install.'
-});
-
-export function manualHarnessHint(id) {
-  return MANUAL_HARNESS_HINTS[id] ?? `Install ${id} and add it to PATH.`;
-}
+export { HARNESS_DEFINITIONS, manualHarnessHint };
 
 function which(command) {
   const finder = process.platform === 'win32' ? 'where' : 'which';
@@ -93,9 +44,9 @@ function detectHarness(definition, homeDir) {
       break;
     }
   }
-  const configDirs = definition.configDirs
-    .map((relative) => path.join(homeDir, relative))
-    .filter((candidate) => exists(candidate));
+  const configDirs = definition.detectConfigDirs
+    .map((relative) => path.join(homeDir, ...relative.split('/')))
+    .filter((candidate) => fsSync.existsSync(candidate));
   return {
     id: definition.id,
     name: definition.name,
@@ -167,7 +118,88 @@ export function gitInstallCommand(packageManager) {
   return { file: 'brew', args: ['install', 'git'] };
 }
 
-export async function installGit({ packageManager, dryRun = false, quiet = false } = {}) {
+function streamGitInstall(command, { onLog, signal } = {}) {
+  const commandText = `${command.file} ${command.args.join(' ')}`;
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(command.file, command.args, { windowsHide: true });
+    } catch (error) {
+      resolve({
+        ok: false,
+        dryRun: false,
+        exitCode: null,
+        aborted: false,
+        command: commandText,
+        tail: '',
+        error: error.message
+      });
+      return;
+    }
+
+    let tail = '';
+    let settled = false;
+    const onData = (chunk) => {
+      const text = String(chunk);
+      tail = `${tail}${text}`.slice(-4000);
+      if (onLog) {
+        for (const line of text.split(/\r?\n/)) {
+          const value = line.trim();
+          if (value) onLog(value.slice(0, 500));
+        }
+      }
+    };
+    const onAbort = () => {
+      try {
+        child.kill();
+      } catch {
+        // The process may already be gone.
+      }
+    };
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort);
+    }
+
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({
+        ok: false,
+        dryRun: false,
+        exitCode: null,
+        aborted: Boolean(signal?.aborted),
+        command: commandText,
+        tail,
+        error: error.message
+      });
+    });
+
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({
+        ok: code === 0 && !signal?.aborted,
+        dryRun: false,
+        exitCode: code,
+        aborted: Boolean(signal?.aborted),
+        command: commandText,
+        tail,
+        error: null
+      });
+    });
+  });
+}
+
+export async function installGit({ packageManager, dryRun = false, quiet = false, onLog, signal } = {}) {
   if (!packageManager) {
     return {
       ok: false,
@@ -184,6 +216,10 @@ export async function installGit({ packageManager, dryRun = false, quiet = false
       dryRun: true,
       command: `${command.file} ${command.args.join(' ')}`
     };
+  }
+
+  if (onLog || signal) {
+    return streamGitInstall(command, { onLog, signal });
   }
 
   const result = spawnSync(command.file, command.args, {

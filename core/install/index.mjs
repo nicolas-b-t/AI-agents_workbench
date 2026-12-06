@@ -2,7 +2,7 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../compiler/capabilities.mjs';
 import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
-import { buildInstallPlan, defaultDestination } from './plan.mjs';
+import { buildInstallPlan, defaultDestination, summarizePlan } from './plan.mjs';
 import { runInstall } from './run.mjs';
 
 const SILENT = Object.freeze({
@@ -14,25 +14,6 @@ const SILENT = Object.freeze({
   fail() {},
   review() {}
 });
-
-function summarizePlan(plan) {
-  return {
-    dest: plan.dest,
-    name: plan.name,
-    version: plan.version,
-    harnesses: plan.harnesses,
-    localConfig: Boolean(plan.localConfig),
-    modules: plan.modules.map((module) => module.id),
-    baselineStandards: plan.baselineStandards,
-    payloadTotal: plan.payloadTotal,
-    skippedCount: plan.skippedCount,
-    wire: plan.wire,
-    wireCopy: plan.wireCopy,
-    globalConfig: plan.globalConfig,
-    linkCli: plan.linkCli,
-    warnings: plan.warnings
-  };
-}
 
 function normalizeVerifyMode(value) {
   const mode = value ?? 'full';

@@ -15,9 +15,9 @@ import {
   walkRelativeFiles
 } from '../lib/link-utils.mjs';
 import { scanSecretsInTarget } from '../security/scanner.mjs';
+import { SYMLINK_HARNESSES } from '../harnesses/registry.mjs';
 
 export const MANAGED_SKILLS_MANIFEST = '.aiw-managed-skills.json';
-const SYMLINK_HARNESSES = ['antigravity', 'claude-code', 'codex', 'opencode', 'chatgpt'];
 
 function mountPaths(workspaceRoot, systemRoot, enabledHarnesses = SYMLINK_HARNESSES) {
   return [

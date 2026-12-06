@@ -3,7 +3,7 @@
 ## Generated Adapter Files
 
 Running `node core/cli.mjs sync` compiles the Antigravity adapter under `adapters/antigravity/`:
-- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.4.0"`).
+- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.5.0"`).
 - `rules/AGENTS.md` — Shared Prompt 0 rules compiled from root `AGENTS.md`.
 - `agents/{architecture-planner,project-operator,workspace-auditor}.md` — Compiled agent profiles.
 - `mcp_config.json` — MCP server definitions (`default_enabled: false`).

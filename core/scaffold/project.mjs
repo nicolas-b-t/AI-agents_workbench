@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ensureWithinRoot, exists, normalizeLF, writeJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
+import { loadEffectiveConfig } from '../config/index.mjs';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -10,8 +11,17 @@ export async function scaffoldProject(projectRoot, {
   title,
   profile = 'standard',
   briefPath,
-  targetDir = 'projects'
+  targetDir = 'projects',
+  globalConfigPath,
+  homeDir,
+  ignoreGlobal = false
 }) {
+  const { workspaceRoot: root, systemRoot, installed } = resolveWorkspacePaths(projectRoot);
+  const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
+  if (effective.modules.scaffolding.enabled === false) {
+    throw new Error('Module "scaffolding" is disabled in effective configuration');
+  }
+
   if (!slug || !SLUG_RE.test(slug) || slug.length > 64) {
     throw new Error(`Invalid project slug "${slug}": must be lowercase ASCII kebab-case <= 64 chars`);
   }
@@ -22,7 +32,6 @@ export async function scaffoldProject(projectRoot, {
     throw new Error(`Invalid profile "${profile}": expected light | standard | full`);
   }
 
-  const { workspaceRoot: root, systemRoot, installed } = resolveWorkspacePaths(projectRoot);
   const parentAbs = ensureWithinRoot(root, targetDir);
   const projectAbs = ensureWithinRoot(root, path.join(parentAbs, slug));
   if (installed) {
