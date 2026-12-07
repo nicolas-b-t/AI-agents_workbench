@@ -3,7 +3,7 @@
   "plugins": [
     {
       "name": "ai-agents_workbench",
-      "version": "6.6.1",
+      "version": "6.6.2",
       "manifest": "../../plugin.json",
       "requiresLocalExecutor": true
     }

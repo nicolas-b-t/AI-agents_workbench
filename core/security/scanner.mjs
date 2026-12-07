@@ -18,7 +18,6 @@ const KNOWN_BINARY_EXTENSIONS = new Set([
 ]);
 
 const MAX_SCAN_BYTES = 2 * 1024 * 1024;
-const HTML_COMMENT_RE = /<!--(?:(?!-->)[\s\S])*?-->/g;
 const PROMPT_INJECTION_RE = /(?:ignore(?:\s+all)?\s+previous|system\s+prompt|curl\s+(?:-[^\n]*\s+)?https?:\/\/|powershell|rm\s+-rf|eval\s*\()/i;
 
 export const SECRET_RULES = [
@@ -26,7 +25,7 @@ export const SECRET_RULES = [
     id: 'SEC-001',
     severity: 'high',
     description: 'Potential hardcoded API key, secret, password, or token literal',
-    regex: /(?:^|[^a-z0-9])[a-z0-9_-]*(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']/i
+    regex: /(?:^|[^a-z0-9_-])[a-z0-9_-]*(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']/i
   },
   {
     id: 'SEC-002',
@@ -79,17 +78,31 @@ function isLikelyTextBuffer(buf) {
   return true;
 }
 
+async function isLikelyTextFilePrefix(filePath, maxBytes = 8192) {
+  const fh = await fs.open(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(maxBytes);
+    const { bytesRead } = await fh.read(buf, 0, maxBytes, 0);
+    return isLikelyTextBuffer(buf.subarray(0, bytesRead));
+  } finally {
+    await fh.close();
+  }
+}
+
 function scanLinesForRules(relPath, content, rules) {
   const findings = [];
   const text = normalizeLF(content);
 
   for (const rule of rules) {
     if (rule.id === 'SEC-003') {
-      HTML_COMMENT_RE.lastIndex = 0;
-      let m;
-      while ((m = HTML_COMMENT_RE.exec(text)) !== null) {
-        if (PROMPT_INJECTION_RE.test(m[0])) {
-          const lineNum = text.slice(0, m.index).split('\n').length;
+      let pos = 0;
+      while (pos < text.length) {
+        const start = text.indexOf('<!--', pos);
+        if (start === -1) break;
+        const end = text.indexOf('-->', start + 4);
+        if (end === -1) break;
+        if (PROMPT_INJECTION_RE.test(text.slice(start, end + 3))) {
+          const lineNum = text.slice(0, start).split('\n').length;
           findings.push({
             ruleId: rule.id,
             severity: rule.severity,
@@ -99,6 +112,7 @@ function scanLinesForRules(relPath, content, rules) {
           });
           break;
         }
+        pos = end + 3;
       }
       continue;
     }
@@ -149,6 +163,9 @@ async function scanTargetForRules(projectRoot, targetSubpath, rules) {
     const relFromRoot = toPosix(path.relative(projectRoot, entry.absPath));
     const stat = await fs.lstat(entry.absPath);
     if (stat.size > MAX_SCAN_BYTES) {
+      if (kind === 'sniff' && !(await isLikelyTextFilePrefix(entry.absPath))) {
+        continue;
+      }
       findings.push({
         ruleId: 'SEC-OVERSIZED',
         severity: 'high',

@@ -105,7 +105,12 @@ export async function writeTextLF(filePath, content, { trailingNewline = true, i
       if (!(await fs.lstat(filePath)).isFile()) {
         throw new Error(`Expected a regular output file: ${filePath}`);
       }
-      if ((await fs.readFile(filePath)).equals(Buffer.from(text))) return false;
+      if ((await fs.readFile(filePath)).equals(Buffer.from(text))) {
+        if (typeof mode === 'number' && process.platform !== 'win32') {
+          await fs.chmod(filePath, mode);
+        }
+        return false;
+      }
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }

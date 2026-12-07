@@ -183,7 +183,7 @@ export async function startGuiServer(options = {}) {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       if (broker.isRunning()) {
-        if (!isPublicAsset) resetIdle();
+        resetIdle();
         return;
       }
       shutdown();

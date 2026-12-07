@@ -266,3 +266,70 @@ test('job-broker ignores post-completion emits and applyManagedCopy rejects sour
     await fs.rm(outside, { recursive: true, force: true });
   }
 });
+
+test('scanner resists ReDoS, skips >2 MiB binary sniff files, and still flags oversized text files', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-sec-redos-'));
+  try {
+    await fs.writeFile(
+      path.join(dir, 'redos.md'),
+      `${'_'.repeat(50000)}\n${'<!--'.repeat(20000)}\n`
+    );
+    const binBuf = Buffer.alloc(2 * 1024 * 1024 + 64, 0x41);
+    binBuf[0] = 0x00;
+    await fs.writeFile(path.join(dir, 'asset.sqlite'), binBuf);
+    await fs.writeFile(path.join(dir, 'notes.dat'), Buffer.alloc(2 * 1024 * 1024 + 64, 0x78));
+
+    const start = performance.now();
+    const res = await scanSecretsInTarget(dir, '.');
+    const elapsedMs = performance.now() - start;
+
+    assert.equal(elapsedMs < 1500, true, `Expected linear scan time, got ${elapsedMs.toFixed(1)}ms`);
+    assert.equal(res.findings.some((f) => f.file === 'redos.md'), false);
+    assert.equal(res.findings.some((f) => f.file === 'asset.sqlite'), false);
+    assert.equal(res.findings.some((f) => f.file === 'notes.dat' && f.ruleId === 'SEC-OVERSIZED'), true);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('runCommandAsync closes child stdin immediately and GUI idle timer stays healthy during active jobs', async () => {
+  const cmdRes = await runCommandAsync(
+    process.execPath,
+    ['-e', "process.stdin.resume(); process.stdin.on('end', () => process.exit(0));"],
+    { timeoutMs: 3000 }
+  );
+  assert.equal(cmdRes.ok, true);
+  assert.equal(cmdRes.timedOut, false);
+  assert.equal(cmdRes.exitCode, 0);
+
+  const destParent = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-gui-idle-'));
+  const server = await startGuiServer({
+    sourceRoot: ROOT,
+    open: false,
+    idleMs: 120,
+    openFolder: () => ({ ok: true })
+  });
+  try {
+    const dest = path.join(destParent, 'workbench');
+    const started = await fetch(`http://127.0.0.1:${server.port}/api/install?token=${server.token}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dest, harnesses: ['codex'], verify: 'none', linkCli: false })
+    });
+    assert.equal(started.status, 202);
+
+    let snapshot = null;
+    const deadline = Date.now() + 20000;
+    while (Date.now() < deadline) {
+      const resp = await fetch(`http://127.0.0.1:${server.port}/api/result?token=${server.token}`);
+      snapshot = await resp.json();
+      if (snapshot.status !== 'running' && snapshot.status !== 'idle') break;
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    assert.equal(snapshot?.status, 'done', snapshot?.error ?? '');
+    assert.equal(snapshot?.result?.ok, true);
+  } finally {
+    await server.close();
+    await fs.rm(destParent, { recursive: true, force: true });
+  }
+});
