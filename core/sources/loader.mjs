@@ -140,129 +140,87 @@ function readGitHeadShort(repoDir) {
   }
 }
 
-export async function scanExternalSources(projectRoot, {
-  respectModules = false,
-  globalConfigPath,
-  homeDir,
-  ignoreGlobal = false
-} = {}) {
-  const { workspaceRoot: root, systemRoot, installed, reposDir, overridesDir } = resolveWorkspacePaths(projectRoot);
-  let repoCfg = null;
-  if (respectModules) {
-    const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
-    repoCfg = effective.modules.repositories;
-    if (repoCfg.enabled === false) {
-      return {
-        ok: true,
-        skipped: true,
-        reason: 'module "repositories" is disabled',
-        repos: [],
-        overrides: [],
-        approvedExternalSkills: [],
-        collisions: [],
-        securityFindings: [],
-        overrideIssues: []
-      };
+async function inspectUntrustedDir(root, absDir, relDir, symlinkDescription) {
+  const sec = await scanSecretsInTarget(root, relDir);
+  const walked = await walkFiles(absDir, { includeSymlinks: true });
+  const symlinks = walked.filter((f) => f.isSymlink);
+  const findings = [
+    ...sec.findings,
+    ...symlinks.map((sym) => ({
+      ruleId: 'SEC-SYMLINK',
+      severity: 'high',
+      file: `${relDir}/${sym.relPath}`,
+      line: 1,
+      description: symlinkDescription
+    }))
+  ];
+  return { findings, hasSecrets: sec.findings.length > 0, hasSymlinks: symlinks.length > 0 };
+}
+
+function collectCoreCollisions(root, repoName, items, coreNames, type, collisions) {
+  for (const item of items) {
+    if (coreNames.has(item.slug) || coreNames.has(item.name)) {
+      collisions.push({
+        type,
+        repo: repoName,
+        name: item.name,
+        slug: item.slug,
+        path: toPosix(path.relative(root, item.dirPath)),
+        reason: `Fail-closed collision with first-party core ${type}`
+      });
     }
   }
+}
 
-  const { skills: coreSkills, agents: coreAgents } = await loadFirstPartyAssets(root);
-  const coreSkillNames = new Set(coreSkills.flatMap((s) => [s.slug, s.name]));
-  const coreAgentNames = new Set(coreAgents.flatMap((a) => [a.slug, a.name]));
-
+async function scanExternalRepos(root, reposDir, repoCfg, coreSkillNames, coreAgentNames, securityFindings, collisions) {
   const sourcesDir = ensureWithinRoot(root, reposDir);
-  const overrideRoots = installed ? [path.join(systemRoot, 'overrides'), overridesDir] : [overridesDir];
   const repos = [];
-  const collisions = [];
-  const securityFindings = [];
-  const overrideIssues = [];
+  if (!(await exists(sourcesDir))) return repos;
 
-  if (await exists(sourcesDir)) {
-    const entries = await fs.readdir(sourcesDir, { withFileTypes: true });
-    entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
-    const dirEntries = entries.filter((e) => e.isDirectory());
-    const selectedEntries = repoCfg
-      ? filterByIncludeExclude(dirEntries, (e) => e.name, repoCfg)
-      : dirEntries;
+  const entries = await fs.readdir(sourcesDir, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const dirEntries = entries.filter((e) => e.isDirectory());
+  const selectedEntries = repoCfg ? filterByIncludeExclude(dirEntries, (e) => e.name, repoCfg) : dirEntries;
 
-    for (const entry of selectedEntries) {
-      const repoName = entry.name;
-      const repoPath = path.join(sourcesDir, repoName);
+  for (const entry of selectedEntries) {
+    const repoName = entry.name;
+    const repoPath = path.join(sourcesDir, repoName);
+    const relativeRepo = `${reposDir}/${repoName}`;
+    const { findings, hasSecrets, hasSymlinks } = await inspectUntrustedDir(
+      root,
+      repoPath,
+      relativeRepo,
+      'Symlink found inside untrusted external source directory'
+    );
+    securityFindings.push(...findings);
 
-      // Post-pull security scan (SEC-001..003) + symlink check
-      const relativeRepo = `${reposDir}/${repoName}`;
-      const sec = await scanSecretsInTarget(root, relativeRepo);
-      securityFindings.push(...sec.findings);
-
-      const walked = await walkFiles(repoPath, { includeSymlinks: true });
-      const symlinks = walked.filter((f) => f.isSymlink);
-      for (const sym of symlinks) {
-        securityFindings.push({
-          ruleId: 'SEC-SYMLINK',
-          severity: 'high',
-          file: `${relativeRepo}/${sym.relPath}`,
-          line: 1,
-          description: 'Symlink found inside untrusted external source directory'
-        });
-      }
-
-      if (symlinks.length > 0) {
-        repos.push({
-          name: repoName,
-          path: relativeRepo,
-          gitHead: (await isRealDirectory(path.join(repoPath, '.git'))) ? readGitHeadShort(repoPath) : null,
-          skills: [],
-          agents: [],
-          quarantined: true
-        });
-        continue;
-      }
-
+    const gitHead = (await isRealDirectory(path.join(repoPath, '.git'))) ? readGitHeadShort(repoPath) : null;
+    let uniqueSkills = [];
+    let extAgents = [];
+    if (!hasSymlinks) {
       const extSkills = [
         ...(await loadSkillsFromDir(path.join(repoPath, 'skills'), `source:${repoName}`)),
         ...(await loadSkillsFromDir(repoPath, `source:${repoName}`))
       ];
-      // Deduplicate by dirPath
-      const uniqueSkills = [...new Map(extSkills.map((s) => [s.dirPath, s])).values()];
-      const extAgents = await loadAgentsFromDir(path.join(repoPath, 'agents'), `source:${repoName}`);
-
-      for (const sk of uniqueSkills) {
-        if (coreSkillNames.has(sk.slug) || coreSkillNames.has(sk.name)) {
-          collisions.push({
-            type: 'skill',
-            repo: repoName,
-            name: sk.name,
-            slug: sk.slug,
-            path: toPosix(path.relative(root, sk.dirPath)),
-            reason: 'Fail-closed collision with first-party core skill'
-          });
-        }
-      }
-      for (const ag of extAgents) {
-        if (coreAgentNames.has(ag.slug) || coreAgentNames.has(ag.name)) {
-          collisions.push({
-            type: 'agent',
-            repo: repoName,
-            name: ag.name,
-            slug: ag.slug,
-            path: toPosix(path.relative(root, ag.dirPath)),
-            reason: 'Fail-closed collision with first-party core agent'
-          });
-        }
-      }
-
-      repos.push({
-        name: repoName,
-        path: relativeRepo,
-        gitHead: (await isRealDirectory(path.join(repoPath, '.git'))) ? readGitHeadShort(repoPath) : null,
-        skills: uniqueSkills,
-        agents: extAgents,
-        quarantined: sec.findings.length > 0 || collisions.some((c) => c.repo === repoName)
-      });
+      uniqueSkills = [...new Map(extSkills.map((s) => [s.dirPath, s])).values()];
+      extAgents = await loadAgentsFromDir(path.join(repoPath, 'agents'), `source:${repoName}`);
+      collectCoreCollisions(root, repoName, uniqueSkills, coreSkillNames, 'skill', collisions);
+      collectCoreCollisions(root, repoName, extAgents, coreAgentNames, 'agent', collisions);
     }
-  }
 
-  // Validate overrides/ follow Copy-Before-Modify (UPSTREAM.md required per overridden item)
+    repos.push({
+      name: repoName,
+      path: relativeRepo,
+      gitHead,
+      skills: uniqueSkills,
+      agents: extAgents,
+      quarantined: hasSecrets || hasSymlinks || collisions.some((c) => c.repo === repoName)
+    });
+  }
+  return repos;
+}
+
+async function scanExternalOverrides(root, overrideRoots, repoCfg, coreSkillNames, securityFindings, collisions, overrideIssues) {
   const validOverrides = [];
   for (const overrideRoot of overrideRoots) {
     const absoluteOverrides = ensureWithinRoot(root, overrideRoot);
@@ -274,16 +232,17 @@ export async function scanExternalSources(projectRoot, {
     const selectedOverrideRepos = repoCfg
       ? filterByIncludeExclude(overrideRepoDirs, (e) => e.name, repoCfg)
       : overrideRepoDirs;
+
     for (const repoEntry of selectedOverrideRepos) {
       const repoOverrideDir = path.join(absoluteOverrides, repoEntry.name);
       const itemEntries = await fs.readdir(repoOverrideDir, { withFileTypes: true });
       itemEntries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
       for (const itemEntry of itemEntries) {
         if (!itemEntry.isDirectory()) continue;
         const itemDir = path.join(repoOverrideDir, itemEntry.name);
         const relativeItem = `${relativeOverrides}/${repoEntry.name}/${itemEntry.name}`;
-        const upstreamMd = path.join(itemDir, 'UPSTREAM.md');
-        if (!(await exists(upstreamMd))) {
+        if (!(await exists(path.join(itemDir, 'UPSTREAM.md')))) {
           overrideIssues.push({
             repo: repoEntry.name,
             item: itemEntry.name,
@@ -293,56 +252,51 @@ export async function scanExternalSources(projectRoot, {
           continue;
         }
 
-        const ovSec = await scanSecretsInTarget(root, relativeItem);
-        securityFindings.push(...ovSec.findings);
-        const ovWalked = await walkFiles(itemDir, { includeSymlinks: true });
-        const ovSymlinks = ovWalked.filter((f) => f.isSymlink);
-        for (const sym of ovSymlinks) {
-          securityFindings.push({
-            ruleId: 'SEC-SYMLINK',
-            severity: 'high',
-            file: `${relativeItem}/${sym.relPath}`,
-            line: 1,
-            description: 'Symlink found inside untrusted external override directory'
-          });
-        }
-        if (ovSec.findings.length > 0 || ovSymlinks.length > 0) continue;
+        const { findings } = await inspectUntrustedDir(
+          root,
+          itemDir,
+          relativeItem,
+          'Symlink found inside untrusted external override directory'
+        );
+        securityFindings.push(...findings);
+        if (findings.length > 0) continue;
 
         const skillMd = path.join(itemDir, 'SKILL.md');
-        if (await exists(skillMd)) {
-          const raw = await readTextLF(skillMd);
-          const parsed = parseFrontmatter(raw);
-          const slug = itemEntry.name;
-          const name = String(parsed.data.name || slug);
-          if (coreSkillNames.has(slug) || coreSkillNames.has(name)) {
-            collisions.push({
-              type: 'skill',
-              repo: `${relativeOverrides}/${repoEntry.name}`,
-              name,
-              slug,
-              path: toPosix(path.relative(root, itemDir)),
-              reason: 'Fail-closed collision with first-party core skill'
-            });
-            continue;
-          }
-          validOverrides.push({
-            slug,
+        if (!(await exists(skillMd))) continue;
+        const raw = await readTextLF(skillMd);
+        const parsed = parseFrontmatter(raw);
+        const slug = itemEntry.name;
+        const name = String(parsed.data.name || slug);
+        if (coreSkillNames.has(slug) || coreSkillNames.has(name)) {
+          collisions.push({
+            type: 'skill',
+            repo: `${relativeOverrides}/${repoEntry.name}`,
             name,
-            description: String(parsed.data.description || ''),
-            frontmatter: parsed.data,
-            body: parsed.body,
-            raw,
-            dirPath: itemDir,
-            filePath: skillMd,
-            repo: repoEntry.name,
-            origin: `override:${repoEntry.name}`
+            slug,
+            path: toPosix(path.relative(root, itemDir)),
+            reason: 'Fail-closed collision with first-party core skill'
           });
+          continue;
         }
+        validOverrides.push({
+          slug,
+          name,
+          description: String(parsed.data.description || ''),
+          frontmatter: parsed.data,
+          body: parsed.body,
+          raw,
+          dirPath: itemDir,
+          filePath: skillMd,
+          repo: repoEntry.name,
+          origin: `override:${repoEntry.name}`
+        });
       }
     }
   }
+  return validOverrides;
+}
 
-  // Merge non-quarantined external skills with valid overrides and reject cross-repo slug collisions
+function mergeApprovedExternalSkills(root, repos, validOverrides, collisions) {
   const candidateMap = new Map();
   for (const repo of repos) {
     if (repo.quarantined) continue;
@@ -378,15 +332,54 @@ export async function scanExternalSources(projectRoot, {
     }
     candidateMap.set(ov.slug, ov);
   }
+  return [...candidateMap.values()];
+}
+
+export async function scanExternalSources(projectRoot, {
+  respectModules = false,
+  globalConfigPath,
+  homeDir,
+  ignoreGlobal = false
+} = {}) {
+  const { workspaceRoot: root, systemRoot, installed, reposDir, overridesDir } = resolveWorkspacePaths(projectRoot);
+  let repoCfg = null;
+  if (respectModules) {
+    const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
+    repoCfg = effective.modules.repositories;
+    if (repoCfg.enabled === false) {
+      return {
+        ok: true,
+        skipped: true,
+        reason: 'module "repositories" is disabled',
+        repos: [],
+        overrides: [],
+        approvedExternalSkills: [],
+        collisions: [],
+        securityFindings: [],
+        overrideIssues: []
+      };
+    }
+  }
+
+  const { skills: coreSkills, agents: coreAgents } = await loadFirstPartyAssets(root);
+  const coreSkillNames = new Set(coreSkills.flatMap((s) => [s.slug, s.name]));
+  const coreAgentNames = new Set(coreAgents.flatMap((a) => [a.slug, a.name]));
+  const overrideRoots = installed ? [path.join(systemRoot, 'overrides'), overridesDir] : [overridesDir];
+
+  const collisions = [];
+  const securityFindings = [];
+  const overrideIssues = [];
+
+  const repos = await scanExternalRepos(root, reposDir, repoCfg, coreSkillNames, coreAgentNames, securityFindings, collisions);
+  const validOverrides = await scanExternalOverrides(root, overrideRoots, repoCfg, coreSkillNames, securityFindings, collisions, overrideIssues);
+  const mergedSkills = mergeApprovedExternalSkills(root, repos, validOverrides, collisions);
 
   const ok = collisions.length === 0 && securityFindings.length === 0 && overrideIssues.length === 0;
-  const approvedExternalSkills = ok ? [...candidateMap.values()] : [];
-
   return {
     ok,
     repos,
     overrides: validOverrides,
-    approvedExternalSkills,
+    approvedExternalSkills: ok ? mergedSkills : [],
     collisions,
     securityFindings,
     overrideIssues

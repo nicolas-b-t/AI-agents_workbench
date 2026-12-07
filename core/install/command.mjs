@@ -41,10 +41,12 @@ function killProcessTree(child, useProcessGroup) {
 export function runCommandAsync(file, args, {
   cwd,
   env,
+  stdio = ['ignore', 'pipe', 'pipe'],
   timeoutMs = 120000,
   onLog,
   signal,
-  tailLimit = 4000
+  tailLimit = 4000,
+  windowsHide = true
 } = {}) {
   const commandText = `${file} ${args.join(' ')}`;
   return new Promise((resolve) => {
@@ -55,8 +57,11 @@ export function runCommandAsync(file, args, {
         aborted: true,
         timedOut: false,
         command: commandText,
+        stdout: '',
+        stderr: '',
         tail: '',
-        error: null
+        error: null,
+        errorCode: null
       });
       return;
     }
@@ -67,9 +72,9 @@ export function runCommandAsync(file, args, {
       child = spawn(file, args, {
         cwd,
         env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio,
         detached: useProcessGroup,
-        windowsHide: true
+        windowsHide
       });
     } catch (error) {
       resolve({
@@ -78,21 +83,28 @@ export function runCommandAsync(file, args, {
         aborted: false,
         timedOut: false,
         command: commandText,
+        stdout: '',
+        stderr: '',
         tail: '',
-        error: error.message
+        error: error.message,
+        errorCode: error.code ?? null
       });
       return;
     }
 
+    let stdout = '';
+    let stderr = '';
     let tail = '';
     let settled = false;
     let timedOut = false;
     let killGraceTimer = null;
     let forceKillTimer = null;
 
-    const onData = (chunk) => {
+    const recordOutput = (streamName) => (chunk) => {
       if (settled) return;
       const text = String(chunk);
+      if (streamName === 'stdout') stdout = `${stdout}${text}`.slice(-tailLimit);
+      else stderr = `${stderr}${text}`.slice(-tailLimit);
       tail = `${tail}${text}`.slice(-tailLimit);
       if (onLog) {
         for (const line of text.split(/\r?\n/)) {
@@ -101,14 +113,16 @@ export function runCommandAsync(file, args, {
         }
       }
     };
+    const onStdout = recordOutput('stdout');
+    const onStderr = recordOutput('stderr');
 
     const cleanup = () => {
       clearTimeout(timer);
       if (killGraceTimer) clearTimeout(killGraceTimer);
       if (forceKillTimer) clearTimeout(forceKillTimer);
       signal?.removeEventListener('abort', onAbort);
-      child.stdout?.removeListener('data', onData);
-      child.stderr?.removeListener('data', onData);
+      child.stdout?.removeListener('data', onStdout);
+      child.stderr?.removeListener('data', onStderr);
     };
 
     const finish = (payload) => {
@@ -130,8 +144,11 @@ export function runCommandAsync(file, args, {
           aborted: Boolean(signal?.aborted),
           timedOut,
           command: commandText,
+          stdout,
+          stderr,
           tail,
-          error: timedOut ? 'Command timed out' : null
+          error: timedOut ? 'Command timed out' : null,
+          errorCode: null
         });
       }, 2000);
       killGraceTimer.unref?.();
@@ -142,8 +159,8 @@ export function runCommandAsync(file, args, {
     const timer = setTimeout(() => terminate(true), effectiveTimeout);
     timer.unref?.();
 
-    child.stdout?.on('data', onData);
-    child.stderr?.on('data', onData);
+    child.stdout?.on('data', onStdout);
+    child.stderr?.on('data', onStderr);
     signal?.addEventListener('abort', onAbort);
 
     child.on('error', (error) => {
@@ -153,8 +170,11 @@ export function runCommandAsync(file, args, {
         aborted: Boolean(signal?.aborted),
         timedOut,
         command: commandText,
+        stdout,
+        stderr,
         tail,
-        error: error.message
+        error: error.message,
+        errorCode: error.code ?? null
       });
     });
 
@@ -165,8 +185,11 @@ export function runCommandAsync(file, args, {
         aborted: Boolean(signal?.aborted),
         timedOut,
         command: commandText,
+        stdout,
+        stderr,
         tail,
-        error: timedOut ? 'Command timed out' : null
+        error: timedOut ? 'Command timed out' : null,
+        errorCode: null
       });
     });
   });

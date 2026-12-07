@@ -12,8 +12,9 @@ import {
   manualHarnessHint,
   TARGET_HARNESSES
 } from '../core/harnesses/registry.mjs';
-import { detectHarnesses } from '../core/install/detect.mjs';
+import { detectAll, detectHarnesses } from '../core/install/detect.mjs';
 import { buildInstallCommands, buildInstallPlan } from '../core/install/plan.mjs';
+import { handleJsonRpcLine } from '../core/lib/mcp-stdio.mjs';
 import { createJobBroker } from '../core/install/gui/job-broker.mjs';
 import { copyPayload, writeLocalConfig, runSync } from '../core/install/apply.mjs';
 import { verifyInstall } from '../core/install/verify.mjs';
@@ -243,4 +244,44 @@ test('OPERATOR_LAYOUT, explicit verifyInstall testRunner seam, link-utils, and a
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
+});
+
+test('handleJsonRpcLine dispatches JSON-RPC in-process and detectAll runs async parallel probes', async () => {
+  const ctx = {
+    name: 'unit-mcp',
+    version: '1.0.0',
+    projectRoot: ROOT,
+    tools: [
+      {
+        name: 'echo_tool',
+        description: 'Echoes text',
+        inputSchema: {
+          type: 'object',
+          required: ['text'],
+          properties: { text: { type: 'string' } },
+          additionalProperties: false
+        },
+        handler: async (args) => ({ echoed: args.text })
+      }
+    ]
+  };
+  assert.equal(await handleJsonRpcLine('', ctx), null);
+  assert.equal(await handleJsonRpcLine(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), ctx), null);
+  const badId = await handleJsonRpcLine(JSON.stringify({ jsonrpc: '2.0', id: null, method: 'ping' }), ctx);
+  assert.equal(badId.error.code, -32600);
+  const invalidArg = await handleJsonRpcLine(
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo_tool', arguments: {} } }),
+    ctx
+  );
+  assert.equal(invalidArg.error.code, -32602);
+  const okReply = await handleJsonRpcLine(
+    JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'echo_tool', arguments: { text: 'hi' } } }),
+    ctx
+  );
+  assert.deepEqual(JSON.parse(okReply.result.content[0].text), { echoed: 'hi' });
+
+  const detection = await detectAll();
+  assert.equal(detection.node.ok, true);
+  assert.equal(typeof detection.git.installed, 'boolean');
+  assert.equal(detection.harnesses.length, TARGET_HARNESSES.length);
 });

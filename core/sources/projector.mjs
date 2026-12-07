@@ -39,19 +39,29 @@ async function readManifestEntries(manifestPath) {
   return {};
 }
 
+function matchesManagedLinkEntry(root, entry, resolvedTarget) {
+  if (!['junction', 'symlink'].includes(entry?.mode) || typeof entry?.source !== 'string') {
+    return false;
+  }
+  try {
+    const safeSource = ensureWithinRoot(root, entry.source);
+    return resolvedTarget === normalizeComparePath(safeSource);
+  } catch {
+    return false;
+  }
+}
+
 export async function detachLegacyExternalSkillLinks(root, enabledHarnesses) {
   for (const mount of mountPaths(root, root, enabledHarnesses)) {
     if (!(await lstatIfPresent(mount))?.isDirectory()) continue;
     ensureWithinRoot(root, mount);
     const entries = await readManifestEntries(path.join(mount, MANAGED_SKILLS_MANIFEST));
     for (const [slug, entry] of Object.entries(entries)) {
-      const source = entry?.source;
-      if (!['junction', 'symlink'].includes(entry?.mode) || typeof source !== 'string'
-        || !/^(sources|overrides)\//.test(source) || slug !== path.basename(slug)
-        || slug === '.' || slug === '..') continue;
+      if (typeof entry?.source !== 'string' || !/^(sources|overrides)\//.test(entry.source)
+        || slug !== path.basename(slug) || slug === '.' || slug === '..') continue;
       const target = path.join(mount, slug);
-      const expected = normalizeComparePath(ensureWithinRoot(root, source));
-      if ((await lstatIfPresent(target))?.isSymbolicLink() && await readResolvedLinkTarget(target) === expected) {
+      if ((await lstatIfPresent(target))?.isSymbolicLink()
+        && matchesManagedLinkEntry(root, entry, await readResolvedLinkTarget(target))) {
         await fs.unlink(target);
       }
     }
@@ -117,14 +127,7 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
     const isLink = stat?.isSymbolicLink();
     const target = isLink ? await readResolvedLinkTarget(targetPath) : null;
     const correctLink = isLink && target === normalizeComparePath(skill.dirPath);
-    const safePrevSource = typeof prevEntry?.source === 'string'
-      ? (() => { try { return ensureWithinRoot(root, prevEntry.source); } catch { return null; } })()
-      : null;
-    const isManagedLink = isLink && (
-      correctLink
-      || (['junction', 'symlink'].includes(prevEntry?.mode) && safePrevSource
-        && target === normalizeComparePath(safePrevSource))
-    );
+    const isManagedLink = isLink && (correctLink || matchesManagedLinkEntry(root, prevEntry, target));
     const isManagedCopy = stat?.isDirectory() && Array.isArray(prevEntry?.managedFiles);
     const isManaged = isManagedLink || isManagedCopy;
     if (stat && !isManaged) {
@@ -206,12 +209,8 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
     const stat = await lstatIfPresent(oldTarget);
     if (!stat) continue;
 
-    const safeOldSource = typeof oldEntry?.source === 'string'
-      ? (() => { try { return ensureWithinRoot(root, oldEntry.source); } catch { return null; } })()
-      : null;
-    if (stat.isSymbolicLink() && ['junction', 'symlink'].includes(oldEntry?.mode)
-      && safeOldSource
-      && await readResolvedLinkTarget(oldTarget) === normalizeComparePath(safeOldSource)) {
+    if (stat.isSymbolicLink()
+      && matchesManagedLinkEntry(root, oldEntry, await readResolvedLinkTarget(oldTarget))) {
       await fs.unlink(oldTarget);
       changed = true;
     } else if (stat.isDirectory() && Array.isArray(oldEntry?.managedFiles)) {

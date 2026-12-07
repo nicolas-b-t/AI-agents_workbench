@@ -86,6 +86,119 @@ export function validateToolArgs(schema, args) {
   return null;
 }
 
+function rpcOk(id, result) {
+  return { jsonrpc: '2.0', id, result };
+}
+
+function rpcErr(id, code, message) {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+/**
+ * Parse, validate, and dispatch a single JSON-RPC 2.0 request line.
+ * Returns a response object, or null for blank lines and notifications.
+ */
+export async function handleJsonRpcLine(line, {
+  name,
+  version = '1.0.0',
+  projectRoot,
+  tools = [],
+  toolMap = new Map(tools.map((t) => [t.name, t]))
+}) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) return null;
+
+  let requestId = null;
+  try {
+    let msg;
+    try {
+      msg = JSON.parse(trimmed);
+    } catch {
+      return rpcErr(null, -32700, 'Parse error');
+    }
+
+    if (!isPlainObject(msg)) {
+      return rpcErr(null, -32600, 'Invalid Request');
+    }
+
+    const hasId = Object.hasOwn(msg, 'id');
+    const { id, method } = msg;
+    if (!hasId || id === undefined) {
+      // JSON-RPC notification (e.g. notifications/initialized) — no response
+      return null;
+    }
+    if (typeof id !== 'string' && typeof id !== 'number') {
+      return rpcErr(null, -32600, 'Invalid Request: id must be string or number');
+    }
+    requestId = id;
+
+    if (typeof method !== 'string' || method.length === 0) {
+      return rpcErr(id, -32600, 'Invalid Request: missing method');
+    }
+
+    const hasParams = Object.hasOwn(msg, 'params') && msg.params !== undefined;
+    if (hasParams && !isPlainObject(msg.params)) {
+      return rpcErr(id, -32602, 'Invalid params: expected object');
+    }
+    const params = hasParams ? msg.params : {};
+
+    if (method === 'initialize') {
+      return rpcOk(id, {
+        protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2024-11-05',
+        capabilities: { tools: {} },
+        serverInfo: { name, version }
+      });
+    }
+
+    if (method === 'ping') {
+      return rpcOk(id, {});
+    }
+
+    if (method === 'tools/list') {
+      return rpcOk(id, {
+        tools: tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: t.inputSchema
+        }))
+      });
+    }
+
+    if (method === 'tools/call') {
+      const toolName = params.name;
+      const tool = typeof toolName === 'string' ? toolMap.get(toolName) : null;
+      if (!tool) {
+        return rpcErr(id, -32602, `Unknown tool: ${toolName}`);
+      }
+      const toolArgs = params.arguments === undefined ? {} : params.arguments;
+      const validationError = validateToolArgs(tool.inputSchema, toolArgs);
+      if (validationError) {
+        return rpcErr(id, -32602, validationError);
+      }
+      try {
+        const payload = await tool.handler(toolArgs, { projectRoot });
+        return rpcOk(id, {
+          content: [
+            {
+              type: 'text',
+              text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
+            }
+          ]
+        });
+      } catch (err) {
+        return rpcOk(id, {
+          isError: true,
+          content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }]
+        });
+      }
+    }
+
+    return rpcErr(id, -32601, `Method not found: ${method}`);
+  } catch (err) {
+    return rpcErr(requestId, -32603, err instanceof Error ? err.message : String(err));
+  }
+}
+
 export function startMcpServer({
   name,
   version = '1.0.0',
@@ -155,157 +268,9 @@ export function startMcpServer({
     const trimmed = line.trim();
     if (!trimmed) return;
     inFlight++;
-    let requestId = null;
     try {
-      let msg;
-      try {
-        msg = JSON.parse(trimmed);
-      } catch {
-        send({
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32700, message: 'Parse error' }
-        });
-        return;
-      }
-
-      if (!isPlainObject(msg)) {
-        send({
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32600, message: 'Invalid Request' }
-        });
-        return;
-      }
-
-      const hasId = Object.hasOwn(msg, 'id');
-      const { id, method } = msg;
-      if (!hasId || id === undefined) {
-        // JSON-RPC notification (e.g. notifications/initialized) — no response
-        return;
-      }
-      if (typeof id !== 'string' && typeof id !== 'number') {
-        send({
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32600, message: 'Invalid Request: id must be string or number' }
-        });
-        return;
-      }
-      requestId = id;
-
-      if (typeof method !== 'string' || method.length === 0) {
-        send({
-          jsonrpc: '2.0',
-          id,
-          error: { code: -32600, message: 'Invalid Request: missing method' }
-        });
-        return;
-      }
-
-      const hasParams = Object.hasOwn(msg, 'params') && msg.params !== undefined;
-      if (hasParams && !isPlainObject(msg.params)) {
-        send({
-          jsonrpc: '2.0',
-          id,
-          error: { code: -32602, message: 'Invalid params: expected object' }
-        });
-        return;
-      }
-      const params = hasParams ? msg.params : {};
-
-      if (method === 'initialize') {
-        send({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2024-11-05',
-            capabilities: { tools: {} },
-            serverInfo: { name, version }
-          }
-        });
-        return;
-      }
-
-      if (method === 'ping') {
-        send({ jsonrpc: '2.0', id, result: {} });
-        return;
-      }
-
-      if (method === 'tools/list') {
-        send({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            tools: tools.map((t) => ({
-              name: t.name,
-              description: t.description,
-              inputSchema: t.inputSchema
-            }))
-          }
-        });
-        return;
-      }
-
-      if (method === 'tools/call') {
-        const toolName = params.name;
-        const tool = typeof toolName === 'string' ? toolMap.get(toolName) : null;
-        if (!tool) {
-          send({
-            jsonrpc: '2.0',
-            id,
-            error: { code: -32602, message: `Unknown tool: ${toolName}` }
-          });
-          return;
-        }
-        const toolArgs = params.arguments === undefined ? {} : params.arguments;
-        const validationError = validateToolArgs(tool.inputSchema, toolArgs);
-        if (validationError) {
-          send({
-            jsonrpc: '2.0',
-            id,
-            error: { code: -32602, message: validationError }
-          });
-          return;
-        }
-        try {
-          const payload = await tool.handler(toolArgs, { projectRoot });
-          send({
-            jsonrpc: '2.0',
-            id,
-            result: {
-              content: [
-                {
-                  type: 'text',
-                  text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
-                }
-              ]
-            }
-          });
-        } catch (err) {
-          send({
-            jsonrpc: '2.0',
-            id,
-            result: {
-              isError: true,
-              content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }]
-            }
-          });
-        }
-        return;
-      }
-
-      send({
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32601, message: `Method not found: ${method}` }
-      });
-    } catch (err) {
-      send({
-        jsonrpc: '2.0',
-        id: requestId,
-        error: { code: -32603, message: err instanceof Error ? err.message : String(err) }
-      });
+      const reply = await handleJsonRpcLine(trimmed, { name, version, projectRoot, tools, toolMap });
+      if (reply) send(reply);
     } finally {
       inFlight--;
       if (eofRequested && inFlight === 0) {

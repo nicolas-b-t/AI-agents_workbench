@@ -1,6 +1,6 @@
 # Documentation Index - AI-agents_workbench
 
-Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.6.2`).
+Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.7.0`).
 
 ## Educational and usage guides (`docs/guides/`)
 

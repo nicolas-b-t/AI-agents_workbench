@@ -7,7 +7,7 @@ import { runCommandAsync } from './command.mjs';
 
 export { HARNESS_DEFINITIONS, manualHarnessHint };
 
-function which(command) {
+function whichSync(command) {
   const finder = process.platform === 'win32' ? 'where' : 'which';
   const result = spawnSync(finder, [command], {
     encoding: 'utf8',
@@ -22,29 +22,32 @@ function which(command) {
   return first ?? null;
 }
 
-function versionOf(commandPath, args = ['--version']) {
-  const isWindowsScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(commandPath);
-  const result = isWindowsScript
-    ? spawnSync(
-        process.env.ComSpec ?? 'cmd.exe',
-        ['/d', '/s', '/c', [`"${commandPath}"`, ...args.map((arg) => `"${arg}"`)].join(' ')],
-        { encoding: 'utf8', timeout: 8000, windowsHide: true }
-      )
-    : spawnSync(commandPath, args, { encoding: 'utf8', timeout: 8000, windowsHide: true });
-  const raw = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-  if (result.error && !raw) return { ok: false, raw: result.error.message };
-  return { ok: result.status === 0 || raw.length > 0, raw };
+async function whichAsync(command) {
+  const finder = process.platform === 'win32' ? 'where' : 'which';
+  const result = await runCommandAsync(finder, [command], { timeoutMs: 5000 });
+  if (!result.ok) return null;
+  const first = result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)[0];
+  return first ?? null;
 }
 
-function detectHarness(definition, homeDir) {
-  let command = null;
-  for (const candidate of definition.commands) {
-    const commandPath = which(candidate);
-    if (commandPath) {
-      command = { name: candidate, path: commandPath };
-      break;
-    }
-  }
+async function versionOfAsync(commandPath, args = ['--version']) {
+  const isWindowsScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(commandPath);
+  const result = isWindowsScript
+    ? await runCommandAsync(
+        process.env.ComSpec ?? 'cmd.exe',
+        ['/d', '/s', '/c', [`"${commandPath}"`, ...args.map((arg) => `"${arg}"`)].join(' ')],
+        { timeoutMs: 8000 }
+      )
+    : await runCommandAsync(commandPath, args, { timeoutMs: 8000 });
+  const raw = `${result.stdout}${result.stderr}`.trim();
+  if (result.error && !raw) return { ok: false, raw: result.error };
+  return { ok: result.ok || raw.length > 0, raw };
+}
+
+function formatHarnessDetection(definition, command, homeDir) {
   const configDirs = definition.detectConfigDirs
     .map((relative) => path.join(homeDir, ...relative.split('/')))
     .filter((candidate) => fsSync.existsSync(candidate));
@@ -59,13 +62,31 @@ function detectHarness(definition, homeDir) {
 }
 
 export function detectHarnesses(homeDir = os.homedir()) {
-  return HARNESS_DEFINITIONS.map((definition) => detectHarness(definition, homeDir));
+  return HARNESS_DEFINITIONS.map((definition) => {
+    let command = null;
+    for (const candidate of definition.commands) {
+      const commandPath = whichSync(candidate);
+      if (commandPath) {
+        command = { name: candidate, path: commandPath };
+        break;
+      }
+    }
+    return formatHarnessDetection(definition, command, homeDir);
+  });
 }
 
-export function detectGit() {
-  const commandPath = which('git');
+async function detectHarnessAsync(definition, homeDir) {
+  const candidates = await Promise.all(
+    definition.commands.map(async (name) => ({ name, path: await whichAsync(name) }))
+  );
+  const command = candidates.find((entry) => entry.path) ?? null;
+  return formatHarnessDetection(definition, command, homeDir);
+}
+
+async function detectGitAsync() {
+  const commandPath = await whichAsync('git');
   if (!commandPath) return { installed: false, version: null, commandPath: null };
-  const result = versionOf(commandPath, ['--version']);
+  const result = await versionOfAsync(commandPath, ['--version']);
   const match = result.raw.match(/(\d+\.\d+(?:\.\d+)?)/);
   return {
     installed: true,
@@ -74,30 +95,34 @@ export function detectGit() {
   };
 }
 
-export function detectPackageManager() {
+async function detectPackageManagerAsync() {
   if (process.platform === 'win32') {
-    const winget = which('winget');
-    if (winget) return { id: 'winget', command: 'winget', path: winget };
-    return null;
+    const winget = await whichAsync('winget');
+    return winget ? { id: 'winget', command: 'winget', path: winget } : null;
   }
   if (process.platform === 'darwin') {
-    const brew = which('brew');
-    if (brew) return { id: 'brew', command: 'brew', path: brew };
+    const brew = await whichAsync('brew');
+    return brew ? { id: 'brew', command: 'brew', path: brew } : null;
   }
   return null;
 }
 
-export function detectAll({ homeDir = os.homedir() } = {}) {
+export async function detectAll({ homeDir = os.homedir() } = {}) {
   const nodeVersion = process.versions.node;
+  const [git, packageManager, harnesses] = await Promise.all([
+    detectGitAsync(),
+    detectPackageManagerAsync(),
+    Promise.all(HARNESS_DEFINITIONS.map((definition) => detectHarnessAsync(definition, homeDir)))
+  ]);
   return {
     node: {
       version: nodeVersion,
       major: Number(nodeVersion.split('.')[0]),
       ok: Number(nodeVersion.split('.')[0]) >= 22
     },
-    git: detectGit(),
-    packageManager: detectPackageManager(),
-    harnesses: detectHarnesses(homeDir)
+    git,
+    packageManager,
+    harnesses
   };
 }
 
@@ -119,23 +144,6 @@ export function gitInstallCommand(packageManager) {
   return { file: 'brew', args: ['install', 'git'] };
 }
 
-async function streamGitInstall(command, { onLog, signal, timeoutMs = 600000 } = {}) {
-  const res = await runCommandAsync(command.file, command.args, {
-    timeoutMs,
-    onLog,
-    signal
-  });
-  return {
-    ok: res.ok,
-    dryRun: false,
-    exitCode: res.exitCode,
-    aborted: res.aborted,
-    command: res.command,
-    tail: res.tail,
-    error: res.timedOut ? 'Git installation timed out' : res.error
-  };
-}
-
 export async function installGit({ packageManager, dryRun = false, quiet = false, onLog, signal } = {}) {
   if (!packageManager) {
     return {
@@ -155,19 +163,21 @@ export async function installGit({ packageManager, dryRun = false, quiet = false
     };
   }
 
-  if (onLog || signal) {
-    return streamGitInstall(command, { onLog, signal });
-  }
-
-  const result = spawnSync(command.file, command.args, {
-    stdio: quiet ? 'pipe' : 'inherit',
-    timeout: 600000,
-    windowsHide: false
+  const interactiveCli = !onLog && !signal && !quiet;
+  const res = await runCommandAsync(command.file, command.args, {
+    timeoutMs: 600000,
+    stdio: interactiveCli ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+    windowsHide: !interactiveCli,
+    onLog,
+    signal
   });
   return {
-    ok: result.status === 0,
+    ok: res.ok,
     dryRun: false,
-    exitCode: result.status,
-    command: `${command.file} ${command.args.join(' ')}`
+    exitCode: res.exitCode,
+    aborted: res.aborted,
+    command: res.command,
+    tail: res.tail,
+    error: res.timedOut ? 'Git installation timed out' : res.error
   };
 }

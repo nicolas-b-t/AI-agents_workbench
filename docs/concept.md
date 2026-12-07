@@ -41,7 +41,7 @@ Operators who use more than one AI coding client and want one maintainable setup
 | CLI | `aiw` |
 | Global config home | `~/.ai-agents_workbench/` |
 | Managed markers | `.aiw-managed-*` |
-| Version | `6.6.2` |
+| Version | `6.7.0` |
 
 The product version is independent of the manifest schema. `workspace.json` remains `workspace/5` because the schema did not change.
 
