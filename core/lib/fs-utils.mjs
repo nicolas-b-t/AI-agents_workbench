@@ -114,10 +114,10 @@ export async function writeTextLF(filePath, content, { trailingNewline = true, i
   await fs.mkdir(dir, { recursive: true });
   const tmpPath = path.join(dir, `.${path.basename(filePath)}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`);
   try {
-    await fs.writeFile(tmpPath, text, 'utf8');
-    if (typeof mode === 'number' && process.platform !== 'win32') {
-      await fs.chmod(tmpPath, mode);
-    }
+    const writeOpts = typeof mode === 'number' && process.platform !== 'win32'
+      ? { encoding: 'utf8', mode }
+      : { encoding: 'utf8' };
+    await fs.writeFile(tmpPath, text, writeOpts);
     await fs.rename(tmpPath, filePath);
   } catch (err) {
     await fs.unlink(tmpPath).catch(() => {});

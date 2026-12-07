@@ -117,10 +117,13 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
     const isLink = stat?.isSymbolicLink();
     const target = isLink ? await readResolvedLinkTarget(targetPath) : null;
     const correctLink = isLink && target === normalizeComparePath(skill.dirPath);
+    const safePrevSource = typeof prevEntry?.source === 'string'
+      ? (() => { try { return ensureWithinRoot(root, prevEntry.source); } catch { return null; } })()
+      : null;
     const isManagedLink = isLink && (
       correctLink
-      || (['junction', 'symlink'].includes(prevEntry?.mode) && typeof prevEntry.source === 'string'
-        && target === normalizeComparePath(path.resolve(root, prevEntry.source)))
+      || (['junction', 'symlink'].includes(prevEntry?.mode) && safePrevSource
+        && target === normalizeComparePath(safePrevSource))
     );
     const isManagedCopy = stat?.isDirectory() && Array.isArray(prevEntry?.managedFiles);
     const isManaged = isManagedLink || isManagedCopy;
@@ -197,14 +200,18 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
   // Remove stale previously managed skills without touching user-owned skills
   for (const [oldSlug, oldEntry] of Object.entries(previousEntries)) {
     if (desiredSlugs.has(oldSlug)) continue;
-    if (oldSlug !== path.basename(oldSlug) || oldSlug === '.' || oldSlug === '..') continue;
-    const oldTarget = path.join(mountDir, oldSlug);
+    if (!oldSlug || oldSlug !== path.basename(oldSlug) || oldSlug === '.' || oldSlug === '..') continue;
+    const oldTarget = ensureWithinRoot(mountDir, oldSlug);
+    if (oldTarget === path.resolve(mountDir)) continue;
     const stat = await lstatIfPresent(oldTarget);
     if (!stat) continue;
 
+    const safeOldSource = typeof oldEntry?.source === 'string'
+      ? (() => { try { return ensureWithinRoot(root, oldEntry.source); } catch { return null; } })()
+      : null;
     if (stat.isSymbolicLink() && ['junction', 'symlink'].includes(oldEntry?.mode)
-      && typeof oldEntry.source === 'string'
-      && await readResolvedLinkTarget(oldTarget) === normalizeComparePath(path.resolve(root, oldEntry.source))) {
+      && safeOldSource
+      && await readResolvedLinkTarget(oldTarget) === normalizeComparePath(safeOldSource)) {
       await fs.unlink(oldTarget);
       changed = true;
     } else if (stat.isDirectory() && Array.isArray(oldEntry?.managedFiles)) {

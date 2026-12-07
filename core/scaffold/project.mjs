@@ -6,6 +6,7 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_BRIEF_BYTES = 64 * 1024;
 
 export async function scaffoldProject(projectRoot, {
   slug,
@@ -62,12 +63,26 @@ export async function scaffoldProject(projectRoot, {
       throw new Error('Expected a path to the Markdown briefing');
     }
     const briefFile = ensureWithinRoot(root, briefPath);
-    if (!(await fs.stat(briefFile)).isFile()) {
+    const briefStat = await fs.stat(briefFile);
+    if (!briefStat.isFile()) {
       throw new Error('The briefing path must refer to a file');
+    }
+    if (briefStat.size > MAX_BRIEF_BYTES) {
+      throw new Error(`The briefing file exceeds maximum size (${MAX_BRIEF_BYTES} bytes)`);
     }
     const brief = normalizeLF(new TextDecoder('utf-8', { fatal: true }).decode(await fs.readFile(briefFile))).trim();
     if (!brief) throw new Error('The briefing file is empty');
     interview = `## Confirmed Interview\n\n${brief}`;
+  }
+
+  await fs.mkdir(parentAbs, { recursive: true });
+  try {
+    await fs.mkdir(projectAbs);
+  } catch (err) {
+    if (err?.code === 'EEXIST') {
+      throw new Error(`Target project directory already exists: ${path.relative(root, projectAbs)}`);
+    }
+    throw err;
   }
 
   const agentsMd = `# ${title} (${slug})

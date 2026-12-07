@@ -20,7 +20,7 @@ export function createJobBroker({ maxReplayEvents = 500 } = {}) {
   const sseClients = new Set();
 
   function emitFor(targetJob, event) {
-    if (!targetJob || activeJob !== targetJob) return null;
+    if (!targetJob || activeJob !== targetJob || targetJob.status !== 'running') return null;
     const indexed = { seq: ++eventSeq, jobId: targetJob.id, ...event };
     targetJob.events.push(indexed);
     if (targetJob.events.length > maxReplayEvents) {
@@ -71,20 +71,20 @@ export function createJobBroker({ maxReplayEvents = 500 } = {}) {
         emit: (event) => emitFor(job, event),
         complete: (result, doneEvent) => {
           if (job.status !== 'running') return;
-          job.status = 'done';
-          job.result = result;
           if (doneEvent) emitFor(job, doneEvent);
+          job.result = result;
+          job.status = 'done';
         },
         fail: (message) => {
           if (job.status !== 'running') return;
-          job.status = 'error';
-          job.error = message;
           emitFor(job, { type: 'failed', message });
+          job.error = message;
+          job.status = 'error';
         },
         cancel: (message = 'Installation cancelled') => {
           if (job.status !== 'running') return;
-          job.status = 'cancelled';
           emitFor(job, { type: 'cancelled', message });
+          job.status = 'cancelled';
         }
       };
     },
@@ -121,7 +121,13 @@ export function createJobBroker({ maxReplayEvents = 500 } = {}) {
       const lastId = parseLastEventId(req.headers['last-event-id']);
       if (activeJob) {
         for (const event of activeJob.events) {
-          if (event.seq > lastId) writeSseEvent(res, event);
+          if (event.seq > lastId) {
+            try {
+              writeSseEvent(res, event);
+            } catch {
+              return;
+            }
+          }
         }
       }
       const detach = () => sseClients.delete(res);

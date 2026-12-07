@@ -58,6 +58,7 @@ async function readJsonBody(req) {
     size += chunk.length;
     if (size > BODY_LIMIT) {
       const error = new Error('Request body is too large');
+      error.code = 'BODY_TOO_LARGE';
       error.status = 413;
       throw error;
     }
@@ -68,6 +69,7 @@ async function readJsonBody(req) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
     const error = new Error('Request body must be valid JSON');
+    error.code = 'INVALID_JSON';
     error.status = 400;
     throw error;
   }
@@ -174,14 +176,17 @@ export async function startGuiServer(options = {}) {
   let closing = false;
   let pickingFolder = false;
   let lastInstallDest = null;
-  const closeWaiters = [];
   const startedAt = Date.now();
 
   function resetIdle() {
     if (idleMs <= 0) return;
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (!broker.isRunning()) shutdown();
+      if (broker.isRunning()) {
+        if (!isPublicAsset) resetIdle();
+        return;
+      }
+      shutdown();
     }, idleMs);
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   }
@@ -442,7 +447,6 @@ export async function startGuiServer(options = {}) {
   }
 
   const server = http.createServer(async (req, res) => {
-    resetIdle();
     try {
       const url = new URL(req.url ?? '/', `http://127.0.0.1:${actualPort}`);
       const isApi = url.pathname.startsWith('/api/');
@@ -471,6 +475,7 @@ export async function startGuiServer(options = {}) {
       if (isApi && !isSameOriginFetch(req)) {
         return json(res, 403, { ok: false, code: 'CROSS_SITE_BLOCKED', message: 'Cross-site request blocked' });
       }
+      if (!isPublicAsset) resetIdle();
 
       if (url.pathname === '/' || url.pathname === '/index.html') {
         res.setHeader('Set-Cookie', `aiw_token=${token}; HttpOnly; SameSite=Strict; Path=/`);
@@ -514,15 +519,8 @@ export async function startGuiServer(options = {}) {
     closing = true;
     if (idleTimer) clearTimeout(idleTimer);
     broker.closeAll();
-    server.close(() => {
-      for (const resolve of closeWaiters) resolve();
-      closeWaiters.length = 0;
-    });
+    server.close();
     server.closeAllConnections?.();
-    setTimeout(() => {
-      for (const resolve of closeWaiters) resolve();
-      closeWaiters.length = 0;
-    }, 2000).unref?.();
   }
 
   await new Promise((resolve, reject) => {

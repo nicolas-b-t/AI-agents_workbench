@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 function killProcessTree(child) {
-  if (!child) return;
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32' && child.pid) {
     try {
       const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
@@ -14,14 +14,17 @@ function killProcessTree(child) {
       // Fall back to child.kill()
     }
   }
+  const pid = child.pid;
   try {
-    child.kill('SIGTERM');
+    if (process.platform !== 'win32' && pid) process.kill(-pid, 'SIGTERM');
+    else child.kill('SIGTERM');
   } catch {
     // Ignore if already exited.
   }
   const forceTimer = setTimeout(() => {
     try {
-      child.kill('SIGKILL');
+      if (process.platform !== 'win32' && pid) process.kill(-pid, 'SIGKILL');
+      else child.kill('SIGKILL');
     } catch {
       // Ignore if already exited.
     }
@@ -34,6 +37,7 @@ function killProcessTree(child) {
  */
 export function runCommandAsync(file, args, {
   cwd,
+  env,
   timeoutMs = 120000,
   onLog,
   signal,
@@ -56,7 +60,12 @@ export function runCommandAsync(file, args, {
 
     let child;
     try {
-      child = spawn(file, args, { cwd, windowsHide: true });
+      child = spawn(file, args, {
+        cwd,
+        env,
+        detached: process.platform !== 'win32',
+        windowsHide: true
+      });
     } catch (error) {
       resolve({
         ok: false,
@@ -75,14 +84,8 @@ export function runCommandAsync(file, args, {
     let timedOut = false;
     let killGraceTimer = null;
 
-    const finish = (payload) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(payload);
-    };
-
     const onData = (chunk) => {
+      if (settled) return;
       const text = String(chunk);
       tail = `${tail}${text}`.slice(-tailLimit);
       if (onLog) {
@@ -93,8 +96,24 @@ export function runCommandAsync(file, args, {
       }
     };
 
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (killGraceTimer) clearTimeout(killGraceTimer);
+      signal?.removeEventListener('abort', onAbort);
+      child.stdout?.removeListener('data', onData);
+      child.stderr?.removeListener('data', onData);
+    };
+
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(payload);
+    };
+
     const terminate = (reasonIsTimeout) => {
-      if (reasonIsTimeout) timedOut = true;
+      if (settled) return;
+      if (reasonIsTimeout && !signal?.aborted) timedOut = true;
       killProcessTree(child);
       if (!killGraceTimer) {
         killGraceTimer = setTimeout(() => {
@@ -116,12 +135,6 @@ export function runCommandAsync(file, args, {
     const effectiveTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 120000;
     const timer = setTimeout(() => terminate(true), effectiveTimeout);
     timer.unref?.();
-
-    const cleanup = () => {
-      clearTimeout(timer);
-      if (killGraceTimer) clearTimeout(killGraceTimer);
-      signal?.removeEventListener('abort', onAbort);
-    };
 
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);

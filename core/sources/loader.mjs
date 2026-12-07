@@ -2,23 +2,34 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ensureWithinRoot, exists, readJson, readTextLF, toPosix, walkFiles } from '../lib/fs-utils.mjs';
+import { lstatIfPresent } from '../lib/link-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { parseFrontmatter } from '../lib/frontmatter.mjs';
 import { scanSecretsInTarget } from '../security/scanner.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 import { filterByIncludeExclude, resolveModulesState } from '../modules/registry.mjs';
 
+async function isRealDirectory(dirPath) {
+  const stat = await lstatIfPresent(dirPath);
+  return Boolean(stat && !stat.isSymbolicLink() && stat.isDirectory());
+}
+
+async function isRealFile(filePath) {
+  const stat = await lstatIfPresent(filePath);
+  return Boolean(stat && !stat.isSymbolicLink() && stat.isFile());
+}
+
 async function loadSkillsFromDir(skillsDir, origin = 'core') {
-  if (!(await exists(skillsDir))) return [];
+  if (!(await isRealDirectory(skillsDir))) return [];
   const entries = await fs.readdir(skillsDir, { withFileTypes: true });
   entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const skills = [];
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
     const skillDir = path.join(skillsDir, entry.name);
     const skillMd = path.join(skillDir, 'SKILL.md');
-    if (!(await exists(skillMd))) continue;
+    if (!(await isRealFile(skillMd))) continue;
     const raw = await readTextLF(skillMd);
     const parsed = parseFrontmatter(raw);
     skills.push({
@@ -37,16 +48,16 @@ async function loadSkillsFromDir(skillsDir, origin = 'core') {
 }
 
 async function loadAgentsFromDir(agentsDir, origin = 'core') {
-  if (!(await exists(agentsDir))) return [];
+  if (!(await isRealDirectory(agentsDir))) return [];
   const entries = await fs.readdir(agentsDir, { withFileTypes: true });
   entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const agents = [];
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
     const agentDir = path.join(agentsDir, entry.name);
     const agentMd = path.join(agentDir, 'AGENT.md');
-    if (!(await exists(agentMd))) continue;
+    if (!(await isRealFile(agentMd))) continue;
     const raw = await readTextLF(agentMd);
     const parsed = parseFrontmatter(raw);
     agents.push({
@@ -195,6 +206,18 @@ export async function scanExternalSources(projectRoot, {
         });
       }
 
+      if (symlinks.length > 0) {
+        repos.push({
+          name: repoName,
+          path: relativeRepo,
+          gitHead: (await isRealDirectory(path.join(repoPath, '.git'))) ? readGitHeadShort(repoPath) : null,
+          skills: [],
+          agents: [],
+          quarantined: true
+        });
+        continue;
+      }
+
       const extSkills = [
         ...(await loadSkillsFromDir(path.join(repoPath, 'skills'), `source:${repoName}`)),
         ...(await loadSkillsFromDir(repoPath, `source:${repoName}`))
@@ -231,10 +254,10 @@ export async function scanExternalSources(projectRoot, {
       repos.push({
         name: repoName,
         path: relativeRepo,
-        gitHead: await exists(path.join(repoPath, '.git')) ? readGitHeadShort(repoPath) : null,
+        gitHead: (await isRealDirectory(path.join(repoPath, '.git'))) ? readGitHeadShort(repoPath) : null,
         skills: uniqueSkills,
         agents: extAgents,
-        quarantined: sec.findings.length > 0 || symlinks.length > 0 || collisions.some((c) => c.repo === repoName)
+        quarantined: sec.findings.length > 0 || collisions.some((c) => c.repo === repoName)
       });
     }
   }

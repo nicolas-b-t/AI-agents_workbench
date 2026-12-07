@@ -88,7 +88,8 @@ export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER)
       emit('info', 'verification=ok');
       emitPhase('verify', 'skip', 'disabled');
     } else {
-      verification = await verifyInstall(plan, { mode: verifyMode, localConfigWritten: local.written });
+      verification = await verifyInstall(plan, { mode: verifyMode, localConfigWritten: local.written, signal });
+      throwIfAborted();
       emit('info', `verification=${verification.ok ? 'ok' : 'failed'}`);
       for (const entry of verification.checks) {
         emit('info', `check ${entry.ok ? 'PASS' : 'FAIL'} ${entry.name}${entry.detail ? ` (${entry.detail})` : ''}`);

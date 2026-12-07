@@ -111,6 +111,15 @@ async function planManagedCopy(destDir, sourceDir, { previousManagedFiles = [], 
     throw new Error(`Expected a directory as source for managed copy: ${sourceDir}`);
   }
   const srcFiles = (await walkRelativeFiles(sourceDir)).filter((file) => file.relPath !== markerFilename);
+  for (const file of srcFiles) {
+    if (file.isSymlink) {
+      throw new Error(`Refusing to copy symlink from managed source: ${file.relPath}`);
+    }
+  }
+  const destStat = await lstatIfPresent(absDest);
+  if (destStat && (destStat.isSymbolicLink() || !destStat.isDirectory())) {
+    throw new Error(`Expected real directory at managed copy destination: ${absDest}`);
+  }
   const currentHashes = new Map();
 
   for (const srcFile of srcFiles) {

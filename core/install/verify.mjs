@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exists, readJson, readTextLF, walkFiles } from '../lib/fs-utils.mjs';
@@ -8,6 +7,7 @@ import { syncWorkspace } from '../compiler/index.mjs';
 import { runAudit } from '../audit/index.mjs';
 import { isForbiddenDestinationPath } from './manifest.mjs';
 import { sameSet } from './plan.mjs';
+import { runCommandAsync } from './command.mjs';
 
 function summarizeFindings(findings, limit = 5) {
   return findings
@@ -16,7 +16,7 @@ function summarizeFindings(findings, limit = 5) {
     .join('; ');
 }
 
-async function runTests(destination) {
+async function runTests(destination, { signal } = {}) {
   const testsDir = path.join(destination, 'tests');
   const testFiles = (await fs.readdir(testsDir))
     .filter((name) => name.endsWith('.test.mjs'))
@@ -32,21 +32,20 @@ async function runTests(destination) {
   };
   delete env.NODE_TEST_CONTEXT;
   delete env.AIW_IGNORE_GLOBAL_CONFIG;
-  const result = spawnSync(process.execPath, ['--test', ...testFiles], {
+  const result = await runCommandAsync(process.execPath, ['--test', ...testFiles], {
     cwd: destination,
-    encoding: 'utf8',
-    timeout: 900000,
-    env
+    timeoutMs: 900000,
+    env,
+    signal
   });
-  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim();
   return {
-    ok: result.status === 0,
-    status: result.status,
-    detail: result.status === 0 ? '' : output.slice(-2000)
+    ok: result.ok,
+    status: result.exitCode,
+    detail: result.ok ? '' : (result.error || result.tail.trim().slice(-2000))
   };
 }
 
-export async function verifyInstall(plan, { mode = 'full', localConfigWritten, testRunner } = {}) {
+export async function verifyInstall(plan, { mode = 'full', localConfigWritten, testRunner, signal } = {}) {
   const { workspaceRoot, systemRoot, localConfig, installed } = resolveWorkspacePaths(plan.dest);
   const hasLocalConfig = localConfigWritten ?? Boolean(plan.localConfigWritten);
   const checks = [];
@@ -176,7 +175,7 @@ export async function verifyInstall(plan, { mode = 'full', localConfigWritten, t
   let tests = null;
   if (mode === 'full') {
     // Run the bundled tests as a source-tree suite inside the installed system.
-    tests = await (testRunner ?? runTests)(systemRoot);
+    tests = await (testRunner ?? runTests)(systemRoot, { signal });
     add('node --test tests/*.test.mjs passes', tests.ok, tests.detail);
   }
 

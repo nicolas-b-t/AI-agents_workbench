@@ -155,6 +155,7 @@ export function startMcpServer({
     const trimmed = line.trim();
     if (!trimmed) return;
     inFlight++;
+    let requestId = null;
     try {
       let msg;
       try {
@@ -177,11 +178,21 @@ export function startMcpServer({
         return;
       }
 
+      const hasId = Object.hasOwn(msg, 'id');
       const { id, method } = msg;
-      if (id === undefined || id === null) {
+      if (!hasId || id === undefined) {
         // JSON-RPC notification (e.g. notifications/initialized) — no response
         return;
       }
+      if (typeof id !== 'string' && typeof id !== 'number') {
+        send({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: 'Invalid Request: id must be string or number' }
+        });
+        return;
+      }
+      requestId = id;
 
       if (typeof method !== 'string' || method.length === 0) {
         send({
@@ -292,7 +303,7 @@ export function startMcpServer({
     } catch (err) {
       send({
         jsonrpc: '2.0',
-        id: null,
+        id: requestId,
         error: { code: -32603, message: err instanceof Error ? err.message : String(err) }
       });
     } finally {
@@ -303,6 +314,7 @@ export function startMcpServer({
     }
   });
 
+  process.stdout.on('error', () => shutdown(0));
   process.stdin.on('end', requestEofShutdown);
   process.stdin.on('close', requestEofShutdown);
   rl.on('close', requestEofShutdown);
@@ -321,8 +333,8 @@ export function startMcpServer({
     parentTimer = setInterval(() => {
       try {
         process.kill(initialPpid, 0);
-      } catch {
-        shutdown(0);
+      } catch (err) {
+        if (err?.code === 'ESRCH') shutdown(0);
       }
     }, 3000);
     parentTimer.unref();

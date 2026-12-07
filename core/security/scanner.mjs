@@ -7,17 +7,26 @@ const TEXT_EXTENSIONS = new Set([
   '.mjs', '.js', '.cjs', '.mts', '.cts', '.ts', '.jsx', '.tsx',
   '.html', '.htm', '.svg',
   '.sh', '.bash', '.zsh', '.py', '.ps1', '.psm1', '.psd1', '.bat', '.cmd',
-  '.rb', '.go', '.rs', '.java', '.php', '.sql', '.env'
+  '.rb', '.go', '.rs', '.java', '.php', '.sql', '.env',
+  '.pem', '.key', '.crt', '.ini', '.cfg', '.conf', '.tfvars'
+]);
+
+const KNOWN_BINARY_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.woff', '.woff2',
+  '.ttf', '.otf', '.eot', '.zip', '.tar', '.gz', '.7z', '.exe', '.dll', '.so',
+  '.dylib', '.pdf', '.bin', '.wasm'
 ]);
 
 const MAX_SCAN_BYTES = 2 * 1024 * 1024;
+const HTML_COMMENT_RE = /<!--(?:(?!-->)[\s\S])*?-->/g;
+const PROMPT_INJECTION_RE = /(?:ignore(?:\s+all)?\s+previous|system\s+prompt|curl\s+(?:-[^\n]*\s+)?https?:\/\/|powershell|rm\s+-rf|eval\s*\()/i;
 
 export const SECRET_RULES = [
   {
     id: 'SEC-001',
     severity: 'high',
     description: 'Potential hardcoded API key, secret, password, or token literal',
-    regex: /\b(api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']/i
+    regex: /(?:^|[^a-z0-9])[a-z0-9_-]*(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']/i
   },
   {
     id: 'SEC-002',
@@ -29,7 +38,7 @@ export const SECRET_RULES = [
     id: 'SEC-003',
     severity: 'high',
     description: 'Suspicious hidden prompt-injection or remote execution instruction inside HTML comment',
-    regex: /<!--[\s\S]*?(?:ignore\s+previous|system\s+prompt|curl\s+https?:\/\/|powershell|rm\s+-rf|eval\s*\()[\s\S]*?-->/i
+    regex: PROMPT_INJECTION_RE
   }
 ];
 
@@ -54,29 +63,42 @@ export const STATIC_RISK_RULES = [
   }
 ];
 
-function isTextFile(relPath) {
-  const ext = path.extname(relPath).toLowerCase();
-  return TEXT_EXTENSIONS.has(ext) || path.basename(relPath).startsWith('.');
+function classifyExtension(relPath) {
+  const base = path.basename(relPath);
+  const ext = path.extname(base).toLowerCase();
+  if (KNOWN_BINARY_EXTENSIONS.has(ext)) return 'binary';
+  if (TEXT_EXTENSIONS.has(ext) || base.startsWith('.')) return 'text';
+  return 'sniff';
+}
+
+function isLikelyTextBuffer(buf) {
+  const sampleLen = Math.min(buf.length, 8192);
+  for (let i = 0; i < sampleLen; i++) {
+    if (buf[i] === 0) return false;
+  }
+  return true;
 }
 
 function scanLinesForRules(relPath, content, rules) {
   const findings = [];
   const text = normalizeLF(content);
 
-  // Check multi-line comment rule first when present
   for (const rule of rules) {
     if (rule.id === 'SEC-003') {
-      const m = text.match(rule.regex);
-      if (m) {
-        const prefix = text.slice(0, m.index ?? 0);
-        const lineNum = prefix.split('\n').length;
-        findings.push({
-          ruleId: rule.id,
-          severity: rule.severity,
-          file: relPath,
-          line: lineNum,
-          description: rule.description
-        });
+      HTML_COMMENT_RE.lastIndex = 0;
+      let m;
+      while ((m = HTML_COMMENT_RE.exec(text)) !== null) {
+        if (PROMPT_INJECTION_RE.test(m[0])) {
+          const lineNum = text.slice(0, m.index).split('\n').length;
+          findings.push({
+            ruleId: rule.id,
+            severity: rule.severity,
+            file: relPath,
+            line: lineNum,
+            description: rule.description
+          });
+          break;
+        }
       }
       continue;
     }
@@ -122,7 +144,8 @@ async function scanTargetForRules(projectRoot, targetSubpath, rules) {
   const findings = [];
 
   for (const entry of files) {
-    if (!isTextFile(entry.relPath)) continue;
+    const kind = classifyExtension(entry.relPath);
+    if (kind === 'binary') continue;
     const relFromRoot = toPosix(path.relative(projectRoot, entry.absPath));
     const stat = await fs.lstat(entry.absPath);
     if (stat.size > MAX_SCAN_BYTES) {
@@ -135,8 +158,9 @@ async function scanTargetForRules(projectRoot, targetSubpath, rules) {
       });
       continue;
     }
-    const content = await fs.readFile(entry.absPath, 'utf8');
-    findings.push(...scanLinesForRules(relFromRoot, content, rules));
+    const buf = await fs.readFile(entry.absPath);
+    if (kind === 'sniff' && !isLikelyTextBuffer(buf)) continue;
+    findings.push(...scanLinesForRules(relFromRoot, buf.toString('utf8'), rules));
   }
 
   return {

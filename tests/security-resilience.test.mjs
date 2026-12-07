@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { startGuiServer } from '../core/install/gui/server.mjs';
 import { createJobBroker } from '../core/install/gui/job-broker.mjs';
 import { runCommandAsync } from '../core/install/command.mjs';
+import { applyManagedCopy } from '../core/lib/link-utils.mjs';
 import { scanSecretsInTarget } from '../core/security/scanner.mjs';
 import { scanExternalSources } from '../core/sources/loader.mjs';
 import { scaffoldProject } from '../core/scaffold/project.mjs';
@@ -78,6 +79,14 @@ test('MCP stdio validates JSON-RPC framing, rejects unknown schema args, and dra
 
   const drainedCall = res.replies.find((m) => m.id === 3);
   assert.ok(drainedCall?.result?.content?.[0]?.text);
+
+  const badIdRes = await runMcpScript(mcpServer, ROOT, [
+    { jsonrpc: '2.0', id: null, method: 'initialize', params: {} },
+    { jsonrpc: '2.0', id: true, method: 'ping', params: {} }
+  ]);
+  assert.equal(badIdRes.replies.length, 2);
+  assert.equal(badIdRes.replies[0].error.code, -32600);
+  assert.equal(badIdRes.replies[1].error.code, -32600);
 });
 
 test('GUI rejects invalid harnesses/verify, cross-site API GETs, and out-of-scope open-folder paths', async () => {
@@ -217,4 +226,43 @@ test('scanner flags oversized text files fail-closed and runCommandAsync settles
   });
   assert.equal(cmdRes.ok, false);
   assert.equal(cmdRes.aborted, true);
+});
+
+test('scanner catches snake_case secrets & extensionless keys without SEC-003 cross-comment false positives', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-sec-regex-'));
+  try {
+    await fs.writeFile(path.join(dir, 'config.py'), 'db_password = "supersecretvalue123"\n');
+    await fs.writeFile(path.join(dir, 'id_rsa'), '-----BEGIN RSA PRIVATE KEY-----\nABC\n');
+    await fs.writeFile(
+      path.join(dir, 'readme.md'),
+      '<!-- benign one -->\nNormal prose mentioning system prompt safely.\n<!-- benign two -->\n'
+    );
+    const res = await scanSecretsInTarget(dir, '.');
+    assert.equal(res.findings.some((f) => f.ruleId === 'SEC-001' && f.file === 'config.py'), true);
+    assert.equal(res.findings.some((f) => f.ruleId === 'SEC-002' && f.file === 'id_rsa'), true);
+    assert.equal(res.findings.some((f) => f.ruleId === 'SEC-003'), false);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('job-broker ignores post-completion emits and applyManagedCopy rejects source symlinks', async () => {
+  const broker = createJobBroker();
+  const handle = broker.start({ kind: 'install' });
+  handle.complete({ ok: true }, { type: 'done', ok: true });
+  assert.equal(handle.emit({ type: 'log', level: 'info', message: 'late' }), null);
+  assert.equal(broker.getSnapshot().events.length, 1);
+
+  const srcDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-copy-src-'));
+  const destDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-copy-dst-'));
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-copy-out-'));
+  try {
+    await fs.writeFile(path.join(srcDir, 'ok.txt'), 'ok\n');
+    fsSync.symlinkSync(outside, path.join(srcDir, 'bad-link'), process.platform === 'win32' ? 'junction' : 'dir');
+    await assert.rejects(() => applyManagedCopy(destDir, srcDir), /Refusing to copy symlink/);
+  } finally {
+    await fs.rm(srcDir, { recursive: true, force: true });
+    await fs.rm(destDir, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  }
 });
