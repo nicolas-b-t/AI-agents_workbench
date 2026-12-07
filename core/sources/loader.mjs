@@ -79,10 +79,10 @@ async function loadAgentsFromDir(agentsDir, origin = 'core') {
   return agents;
 }
 
-export async function loadFirstPartyAssets(projectRoot) {
+export async function loadFirstPartyAssets(projectRoot, { workspaceConfig: preloadedConfig, trackedModules: preloadedModules } = {}) {
   const { systemRoot: root } = resolveWorkspacePaths(projectRoot);
-  const workspaceConfig = await readJson(path.join(root, 'workspace.json'));
-  const wsModules = resolveModulesState({ workspaceConfig });
+  const workspaceConfig = preloadedConfig ?? await readJson(path.join(root, 'workspace.json'));
+  const wsModules = preloadedModules ?? resolveModulesState({ workspaceConfig });
 
   const rawSkills = wsModules.skills.enabled === false
     ? []
@@ -337,14 +337,17 @@ function mergeApprovedExternalSkills(root, repos, validOverrides, collisions) {
 
 export async function scanExternalSources(projectRoot, {
   respectModules = false,
+  effective: preloadedEffective = null,
+  firstPartyAssets = null,
   globalConfigPath,
   homeDir,
   ignoreGlobal = false
 } = {}) {
   const { workspaceRoot: root, systemRoot, installed, reposDir, overridesDir } = resolveWorkspacePaths(projectRoot);
+  let effective = preloadedEffective;
   let repoCfg = null;
   if (respectModules) {
-    const effective = await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
+    effective = effective ?? await loadEffectiveConfig(root, { globalConfigPath, homeDir, ignoreGlobal });
     repoCfg = effective.modules.repositories;
     if (repoCfg.enabled === false) {
       return {
@@ -361,7 +364,10 @@ export async function scanExternalSources(projectRoot, {
     }
   }
 
-  const { skills: coreSkills, agents: coreAgents } = await loadFirstPartyAssets(root);
+  const { skills: coreSkills, agents: coreAgents } = firstPartyAssets ?? await loadFirstPartyAssets(root, {
+    workspaceConfig: effective?.workspaceConfig,
+    trackedModules: effective?.trackedModules
+  });
   const coreSkillNames = new Set(coreSkills.flatMap((s) => [s.slug, s.name]));
   const coreAgentNames = new Set(coreAgents.flatMap((a) => [a.slug, a.name]));
   const overrideRoots = installed ? [path.join(systemRoot, 'overrides'), overridesDir] : [overridesDir];

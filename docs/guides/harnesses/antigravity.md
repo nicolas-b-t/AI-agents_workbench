@@ -3,7 +3,7 @@
 ## Generated Adapter Files
 
 Running `node core/cli.mjs sync` compiles the Antigravity adapter under `adapters/antigravity/`:
-- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.7.0"`).
+- `.antigravity-plugin/plugin.json` — Plugin metadata (`name: "ai-agents_workbench"`, `version: "6.8.0"`).
 - `rules/AGENTS.md` — Shared Prompt 0 rules compiled from root `AGENTS.md`.
 - `agents/{architecture-planner,project-operator,workspace-auditor}.md` — Compiled agent profiles.
 - `mcp_config.json` — MCP server definitions (`default_enabled: false`).
@@ -43,7 +43,7 @@ Pass `--copy` to `--apply` if you want SHA-256-tracked file copies instead of a 
 
 ## Capability Mappings
 
-`core/compiler/capabilities.mjs` maps abstract tiers and tools for Antigravity as follows:
+`core/harnesses/registry.mjs` maps abstract tiers and tools for Antigravity as follows:
 - **Models:** `fast` -> `flash`, `balanced` -> `pro`, `reasoning` -> `pro`, `inherit` -> `inherit`
 - **Tools:** `read` -> `read_file`, `grep` -> `grep_search`, `glob` -> `find_by_name`, `edit` -> `edit_file`, `write` -> `write_file`, `bash` -> `run_command`, `web` -> `search_web`, `mcp` -> `call_mcp_tool`
 - **Execution policy:** `sandbox`, `auto`, `eager`, `off`

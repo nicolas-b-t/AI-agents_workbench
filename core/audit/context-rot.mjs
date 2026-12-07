@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { exists, readJson, readTextLF } from '../lib/fs-utils.mjs';
 import { extractRuleBullets } from '../lib/frontmatter.mjs';
+import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { loadFirstPartyAssets } from '../sources/loader.mjs';
 
 export async function runContextRotAudit(projectRoot) {
-  const root = path.resolve(projectRoot);
+  const { systemRoot: root } = resolveWorkspacePaths(projectRoot);
   const findings = [];
   const budgets = await readJson(path.join(root, 'rules', 'org-policy', 'context-budgets.json'));
 

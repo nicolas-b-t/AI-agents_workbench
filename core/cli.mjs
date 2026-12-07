@@ -8,7 +8,7 @@ import { MODULE_DEFINITIONS } from './modules/registry.mjs';
 import {
   initConfigFile,
   loadEffectiveConfig,
-  resolveGlobalConfigPath,
+  resolveConfigPath,
   setModuleEnabled
 } from './config/index.mjs';
 import { syncWorkspace } from './compiler/index.mjs';
@@ -273,9 +273,7 @@ async function main() {
     const sub = positionals[1] || 'show';
     if (sub === 'path') {
       const scope = resolveScope(flags);
-      const targetPath = scope === 'local'
-        ? layout.localConfig
-        : resolveGlobalConfigPath({ globalConfigPath, homeDir });
+      const targetPath = resolveConfigPath(root, { scope, globalConfigPath, homeDir });
       const fileExists = await exists(targetPath);
       if (flags.json) {
         console.log(JSON.stringify({ scope, path: targetPath, exists: fileExists }, null, 2));

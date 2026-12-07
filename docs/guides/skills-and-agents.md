@@ -22,7 +22,7 @@
 
 ## Capability Mapping Across Harnesses
 
-`core/compiler/capabilities.mjs` translates abstract `modelTier` and `tools` values to each client's native identifiers:
+`core/harnesses/registry.mjs` translates abstract `modelTier` and `tools` values to each client's native identifiers:
 
 | Abstract Value | `antigravity` | `claude-code` | `codex` | `opencode` | `dsh` | `chatgpt` |
 |---|---|---|---|---|---|---|

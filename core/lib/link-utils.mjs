@@ -19,13 +19,18 @@ export async function lstatIfPresent(filePath) {
   }
 }
 
-export async function readResolvedLinkTarget(linkPath) {
+async function readResolvedLinkTarget(linkPath) {
   const raw = await fs.readlink(linkPath);
   const cleaned = String(raw).replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
   return normalizeComparePath(path.resolve(path.dirname(linkPath), cleaned));
 }
 
-export async function collectDirectoryInventory(dirPath, { excludeFiles = [] } = {}) {
+async function hashFileSha256(filePath) {
+  const buf = await fs.readFile(filePath);
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+async function collectDirectoryInventory(dirPath, { excludeFiles = [] } = {}) {
   const excluded = new Set(excludeFiles);
   const walked = await walkRelativeFiles(dirPath);
   const files = [];
@@ -37,11 +42,6 @@ export async function collectDirectoryInventory(dirPath, { excludeFiles = [] } =
     });
   }
   return files;
-}
-
-export async function hashFileSha256(filePath) {
-  const buf = await fs.readFile(filePath);
-  return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 export async function walkRelativeFiles(rootDir) {
@@ -74,7 +74,7 @@ export async function walkRelativeFiles(rootDir) {
   return results;
 }
 
-export async function pruneEmptyDirs(dirPath, { removeRootIfEmpty = false } = {}) {
+async function pruneEmptyDirs(dirPath, { removeRootIfEmpty = false } = {}) {
   const absRoot = path.resolve(dirPath);
 
   async function visit(currentAbs, isRoot) {
@@ -153,10 +153,6 @@ async function planManagedCopy(destDir, sourceDir, { previousManagedFiles = [], 
   return { absDest, prevMap, srcFiles, currentHashes };
 }
 
-export async function checkManagedCopy(destDir, sourceDir, options) {
-  await planManagedCopy(destDir, sourceDir, options);
-}
-
 export async function applyManagedCopy(destDir, sourceDir, options) {
   const { absDest, prevMap, srcFiles, currentHashes } = await planManagedCopy(destDir, sourceDir, options);
   const newManagedFiles = [];
@@ -195,7 +191,7 @@ export async function applyManagedCopy(destDir, sourceDir, options) {
   return { managedFiles: newManagedFiles, changed };
 }
 
-export async function inspectManagedCopy(destDir, {
+async function inspectManagedCopy(destDir, {
   managedFiles = [],
   markerFilename
 } = {}) {
@@ -221,7 +217,7 @@ export async function inspectManagedCopy(destDir, {
   return { removedFiles, preservedFiles };
 }
 
-export async function removeManagedCopy(destDir, { managedFiles = [], markerFilename } = {}) {
+async function removeManagedCopy(destDir, { managedFiles = [], markerFilename } = {}) {
   const absDest = path.resolve(destDir);
   const { removedFiles, preservedFiles } = await inspectManagedCopy(absDest, { managedFiles, markerFilename });
   for (const file of removedFiles) await fs.unlink(path.join(absDest, file));
@@ -245,7 +241,7 @@ export async function removeManagedCopy(destDir, { managedFiles = [], markerFile
   return { removedFiles, preservedFiles, directoryRemoved };
 }
 
-export async function replaceManagedCopyWithLink(destDir, sourceDir, {
+async function replaceManagedCopyWithLink(destDir, sourceDir, {
   managedFiles = [],
   markerFilename,
   platform = process.platform
@@ -291,7 +287,7 @@ export async function replaceManagedCopyWithLink(destDir, sourceDir, {
   }
 }
 
-export async function removeLinkOrDir(targetPath) {
+async function removeLinkOrDir(targetPath) {
   try {
     const stat = await fs.lstat(targetPath);
     if (stat.isSymbolicLink() || stat.isFile()) {
@@ -360,4 +356,191 @@ export async function createDirLink(linkPath, targetPath, {
     }
     throw err;
   }
+}
+
+/**
+ * Inspect whether a destination path is missing, a managed link/copy, or an unmanaged entry.
+ */
+export async function inspectManagedTarget(destPath, {
+  expectedSource,
+  matchLink,
+  readCopyMarker
+} = {}) {
+  const stat = await lstatIfPresent(destPath);
+  if (!stat) {
+    return { exists: false, managed: false, kind: 'missing', exactLink: false, linkTarget: null, managedFiles: null };
+  }
+
+  if (stat.isSymbolicLink()) {
+    const resolvedTarget = await readResolvedLinkTarget(destPath);
+    const exactLink = Boolean(expectedSource) && resolvedTarget === normalizeComparePath(expectedSource);
+    const matched = exactLink || (matchLink ? Boolean(await matchLink(resolvedTarget)) : false);
+    return {
+      exists: true,
+      managed: matched,
+      kind: 'link',
+      exactLink,
+      linkTarget: resolvedTarget,
+      managedFiles: null
+    };
+  }
+
+  if (stat.isDirectory()) {
+    const marker = readCopyMarker ? await readCopyMarker(destPath) : null;
+    const managedFiles = Array.isArray(marker?.managedFiles) ? marker.managedFiles : null;
+    const managed = Boolean(marker?.managed);
+    return {
+      exists: true,
+      managed,
+      kind: managed ? 'copy' : 'directory',
+      exactLink: false,
+      linkTarget: null,
+      managedFiles
+    };
+  }
+
+  return { exists: true, managed: false, kind: 'file', exactLink: false, linkTarget: null, managedFiles: null };
+}
+
+/**
+ * Reconcile a managed target directory into copy, link, or copy-fallback mode while preserving user edits.
+ */
+export async function reconcileManagedTarget(destPath, sourceDir, {
+  ownership,
+  copy = false,
+  forceCopyFallback = false,
+  check = false,
+  platform = process.platform,
+  markerFilename
+} = {}) {
+  const current = ownership ?? await inspectManagedTarget(destPath, { expectedSource: sourceDir });
+
+  if (copy || forceCopyFallback) {
+    const options = { previousManagedFiles: current.managedFiles || [], markerFilename };
+    if (check) {
+      if (current.kind !== 'link') {
+        await planManagedCopy(destPath, sourceDir, options);
+      }
+      return { applied: false, conflict: false, changed: false };
+    }
+    if (current.kind === 'link') {
+      await fs.unlink(destPath);
+    }
+    const copyRes = await applyManagedCopy(destPath, sourceDir, options);
+    const mode = forceCopyFallback && !copy ? 'copy-fallback' : 'copy';
+    return {
+      applied: true,
+      conflict: false,
+      changed: Boolean(current.kind === 'link' || copyRes.changed),
+      mode,
+      linkPath: destPath,
+      targetPath: sourceDir,
+      managedFiles: copyRes.managedFiles
+    };
+  }
+
+  let conversion;
+  if (current.kind === 'copy') {
+    if (!Array.isArray(current.managedFiles)) {
+      return {
+        applied: false,
+        conflict: true,
+        mode: 'conflict',
+        preservedFiles: [],
+        reason: 'Managed copy marker missing file inventory; refusing recursive delete'
+      };
+    }
+    const options = { managedFiles: current.managedFiles, markerFilename, platform };
+    conversion = check
+      ? await inspectManagedCopy(destPath, options)
+      : await replaceManagedCopyWithLink(destPath, sourceDir, options);
+    if (conversion.preservedFiles.length > 0) {
+      return {
+        applied: false,
+        conflict: true,
+        mode: 'conflict',
+        preservedFiles: conversion.preservedFiles,
+        reason: 'Cannot replace managed copy with symlink while user-added or modified files exist'
+      };
+    }
+  }
+
+  if (check) {
+    return { applied: false, conflict: false, changed: false, preservedFiles: [] };
+  }
+
+  if (current.kind === 'link' && current.exactLink) {
+    const mode = platform === 'win32' ? 'junction' : 'symlink';
+    return {
+      applied: true,
+      conflict: false,
+      changed: false,
+      mode,
+      linkPath: destPath,
+      targetPath: sourceDir
+    };
+  }
+
+  const linkRes = conversion?.link ?? await createDirLink(destPath, sourceDir, {
+    platform,
+    replaceExisting: current.kind === 'link'
+  });
+  const managedFiles = linkRes.mode === 'copy-fallback'
+    ? await collectDirectoryInventory(destPath, markerFilename ? { excludeFiles: [markerFilename] } : undefined)
+    : undefined;
+
+  return {
+    applied: true,
+    conflict: false,
+    changed: true,
+    ...linkRes,
+    ...(managedFiles ? { managedFiles } : {}),
+    ...(conversion?.recoveryPath ? { recoveryPath: conversion.recoveryPath } : {})
+  };
+}
+
+/**
+ * Safely remove a managed link or copy destination while preserving unmanaged or user-edited files.
+ */
+export async function removeManagedTarget(destPath, { ownership, markerFilename } = {}) {
+  const current = ownership ?? await inspectManagedTarget(destPath);
+  if (!current.exists) {
+    return { removed: false, conflict: false, status: 'not-installed', preservedFiles: [], directoryRemoved: false };
+  }
+  if (!current.managed) {
+    return { removed: false, conflict: true, status: 'conflict' };
+  }
+  if (current.kind === 'link') {
+    await fs.unlink(destPath);
+    return {
+      removed: true,
+      conflict: false,
+      status: 'removed',
+      removedKind: 'link',
+      removedFiles: [],
+      preservedFiles: [],
+      directoryRemoved: true
+    };
+  }
+  if (current.kind === 'copy') {
+    if (!Array.isArray(current.managedFiles)) {
+      return {
+        removed: false,
+        conflict: true,
+        status: 'conflict',
+        reason: 'Managed copy marker missing file inventory; refusing recursive delete'
+      };
+    }
+    const res = await removeManagedCopy(destPath, { managedFiles: current.managedFiles, markerFilename });
+    return {
+      removed: true,
+      conflict: false,
+      status: res.preservedFiles.length > 0 ? 'removed-partial' : 'removed',
+      removedKind: 'copy',
+      removedFiles: res.removedFiles,
+      preservedFiles: res.preservedFiles,
+      directoryRemoved: res.directoryRemoved
+    };
+  }
+  return { removed: false, conflict: true, status: 'conflict' };
 }

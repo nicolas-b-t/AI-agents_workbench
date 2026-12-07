@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,21 +5,6 @@ import { HARNESS_DEFINITIONS, manualHarnessHint } from '../harnesses/registry.mj
 import { runCommandAsync } from './command.mjs';
 
 export { HARNESS_DEFINITIONS, manualHarnessHint };
-
-function whichSync(command) {
-  const finder = process.platform === 'win32' ? 'where' : 'which';
-  const result = spawnSync(finder, [command], {
-    encoding: 'utf8',
-    timeout: 5000,
-    windowsHide: true
-  });
-  if (result.error || result.status !== 0) return null;
-  const first = String(result.stdout ?? '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)[0];
-  return first ?? null;
-}
 
 async function whichAsync(command) {
   const finder = process.platform === 'win32' ? 'where' : 'which';
@@ -59,20 +43,6 @@ function formatHarnessDetection(definition, command, homeDir) {
     commandPath: command?.path ?? null,
     configDirs
   };
-}
-
-export function detectHarnesses(homeDir = os.homedir()) {
-  return HARNESS_DEFINITIONS.map((definition) => {
-    let command = null;
-    for (const candidate of definition.commands) {
-      const commandPath = whichSync(candidate);
-      if (commandPath) {
-        command = { name: candidate, path: commandPath };
-        break;
-      }
-    }
-    return formatHarnessDetection(definition, command, homeDir);
-  });
 }
 
 async function detectHarnessAsync(definition, homeDir) {
@@ -180,4 +150,22 @@ export async function installGit({ packageManager, dryRun = false, quiet = false
     tail: res.tail,
     error: res.timedOut ? 'Git installation timed out' : res.error
   };
+}
+
+/** Run Git installation and refresh Git detection if installation succeeded. */
+export async function installAndRefreshGit({
+  packageManager,
+  homeDir = os.homedir(),
+  dryRun = false,
+  quiet = false,
+  onLog,
+  signal,
+  detect = detectAll
+} = {}) {
+  const result = await installGit({ packageManager, dryRun, quiet, onLog, signal });
+  if (result.ok && !result.dryRun) {
+    const refreshed = await detect({ homeDir });
+    return { result, git: refreshed.git };
+  }
+  return { result, git: null };
 }

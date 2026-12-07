@@ -4,7 +4,7 @@ import path from 'node:path';
 /**
  * Canonical registry for all supported AI coding agent harnesses.
  * Centralizes detection hints, wire targets, compiler capabilities,
- * prompt byte caps, local MCP output paths, and skill-link flags.
+ * prompt byte caps, local MCP filenames, and skill-link flags.
  */
 export const HARNESS_DEFINITIONS = Object.freeze([
   Object.freeze({
@@ -26,13 +26,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
       web: 'search_web',
       mcp: 'call_mcp_tool'
     }),
-    executionPolicy: Object.freeze({
-      sandbox: 'sandbox',
-      auto: 'auto',
-      eager: 'eager',
-      off: 'off'
-    }),
-    localMcpOutput: Object.freeze(['adapters/antigravity/mcp_config.json', 'antigravity.mcp_config.json']),
+    localMcpFilename: 'antigravity.mcp_config.json',
     projectSkillLinks: true
   }),
   Object.freeze({
@@ -54,7 +48,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
       web: 'WebSearch',
       mcp: 'MCP'
     }),
-    localMcpOutput: Object.freeze(['adapters/claude-code/.mcp.json', 'claude-code.mcp.json']),
+    localMcpFilename: 'claude-code.mcp.json',
     projectSkillLinks: true
   }),
   Object.freeze({
@@ -66,7 +60,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
     manualHint: 'Install the Codex CLI and add its command to PATH.',
     promptCapBytes: 32768,
     models: Object.freeze({ fast: 'low', balanced: 'medium', reasoning: 'high', inherit: 'medium' }),
-    localMcpOutput: Object.freeze(['adapters/codex/.codex/config.toml', 'codex.config.toml']),
+    localMcpFilename: 'codex.config.toml',
     projectSkillLinks: true
   }),
   Object.freeze({
@@ -88,7 +82,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
       web: 'webfetch',
       mcp: 'mcp'
     }),
-    localMcpOutput: Object.freeze(['adapters/opencode/opencode.json', 'opencode.json']),
+    localMcpFilename: 'opencode.json',
     projectSkillLinks: true
   }),
   Object.freeze({
@@ -100,7 +94,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
     manualHint: 'Install DeepSeek Harness and add its command to PATH.',
     promptCapBytes: 65536,
     models: Object.freeze({ fast: 'deepseek-chat', balanced: 'deepseek-chat', reasoning: 'deepseek-reasoner', inherit: 'deepseek-chat' }),
-    localMcpOutput: Object.freeze(['adapters/dsh/cordis.patch.yml', 'dsh.cordis.patch.yml']),
+    localMcpFilename: 'dsh.cordis.patch.yml',
     projectSkillLinks: false
   }),
   Object.freeze({
@@ -112,7 +106,7 @@ export const HARNESS_DEFINITIONS = Object.freeze([
     manualHint: 'ChatGPT Desktop has no CLI; configure it with the adapter files after install.',
     promptCapBytes: 32768,
     models: Object.freeze({ fast: 'mini', balanced: 'default', reasoning: 'reasoning', inherit: 'default' }),
-    localMcpOutput: Object.freeze(['adapters/chatgpt/mcp.json', 'chatgpt.mcp.json']),
+    localMcpFilename: 'chatgpt.mcp.json',
     projectSkillLinks: true
   })
 ]);
@@ -129,14 +123,6 @@ export const MODEL_MAP = Object.freeze(
   Object.fromEntries(HARNESS_DEFINITIONS.map((def) => [def.id, def.models]))
 );
 
-export const EXECUTION_POLICY_MAP = Object.freeze(
-  Object.fromEntries(
-    HARNESS_DEFINITIONS
-      .filter((def) => def.executionPolicy)
-      .map((def) => [def.id, def.executionPolicy])
-  )
-);
-
 export const TOOL_MAP = Object.freeze(
   Object.fromEntries(
     HARNESS_DEFINITIONS
@@ -149,8 +135,8 @@ export const HARNESS_PROMPT_CAPS_BYTES = Object.freeze(
   Object.fromEntries(HARNESS_DEFINITIONS.map((def) => [def.id, def.promptCapBytes]))
 );
 
-export const LOCAL_MCP_OUTPUTS = Object.freeze(
-  Object.fromEntries(HARNESS_DEFINITIONS.map((def) => [def.id, def.localMcpOutput]))
+export const LOCAL_MCP_FILENAMES = Object.freeze(
+  Object.fromEntries(HARNESS_DEFINITIONS.map((def) => [def.id, def.localMcpFilename]))
 );
 
 /** Return the immutable definition for a harness ID, or null if unknown. */

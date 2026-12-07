@@ -1,28 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ensureWithinRoot, exists, normalizeLF, readTextLF, toPosix, writeJsonLF, writePrivateJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
+import { ensureWithinRoot, exists, readTextLF, toPosix, writeJsonLF, writePrivateJsonLF, writeTextLF } from '../lib/fs-utils.mjs';
 import { renderXmlDocument } from '../lib/xml-map.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
-import { HARNESS_PROMPT_CAPS_BYTES, LOCAL_MCP_OUTPUTS } from '../harnesses/registry.mjs';
-import { emitAntigravity } from './emitters/antigravity.mjs';
-import { emitClaudeCode } from './emitters/claude-code.mjs';
-import { emitCodex } from './emitters/codex.mjs';
-import { emitOpencode } from './emitters/opencode.mjs';
-import { emitDsh } from './emitters/dsh.mjs';
-import { emitChatgpt } from './emitters/chatgpt.mjs';
+import { LOCAL_MCP_FILENAMES } from '../harnesses/registry.mjs';
+import { compileAllHarnesses, compileLocalMcpOutputs } from './targets.mjs';
 import { loadFirstPartyAssets, loadPersonalSkills, scanExternalSources } from '../sources/loader.mjs';
 import { detachLegacyExternalSkillLinks, projectSkillLinks } from '../sources/projector.mjs';
-import { loadEffectiveConfig } from '../config/index.mjs';
+import { loadEffectiveConfig, resolveTrackedHarnesses } from '../config/index.mjs';
 import { filterByIncludeExclude, MODULE_DEFINITIONS, resolveModulesState } from '../modules/registry.mjs';
-
-const EMITTERS = {
-  antigravity: emitAntigravity,
-  'claude-code': emitClaudeCode,
-  codex: emitCodex,
-  opencode: emitOpencode,
-  dsh: emitDsh,
-  chatgpt: emitChatgpt
-};
 
 function rejectSourceFindings(summary, diagnostics) {
   throw Object.assign(new Error(`${summary}: ${diagnostics.join(', ')}`), { summary, diagnostics });
@@ -43,40 +29,17 @@ function validateSources(scanReport) {
   }
 }
 
-async function generateSystemOutputs(systemRoot, assets) {
-  const wsModules = resolveModulesState({ workspaceConfig: assets.workspaceConfig });
+async function generateSystemOutputs(systemRoot, assets, trackedModules, trackedHarnesses) {
+  const wsModules = trackedModules ?? resolveModulesState({ workspaceConfig: assets.workspaceConfig });
+  const enabledHarnesses = trackedHarnesses ?? resolveTrackedHarnesses(assets.workspaceConfig, wsModules);
   const rootAgentsMd = await readTextLF(path.join(systemRoot, 'AGENTS.md'));
-  const context = {
+  const outputs = compileAllHarnesses({
     workspaceConfig: assets.workspaceConfig,
     skills: assets.skills,
     agents: assets.agents,
     mcpServers: assets.mcpServers,
     rootAgentsMd
-  };
-
-  const outputs = {};
-  const enabledHarnesses = wsModules.harnesses.enabled === false
-    ? []
-    : (Array.isArray(wsModules.harnesses.harnesses)
-      ? wsModules.harnesses.harnesses
-      : (assets.workspaceConfig?.harnesses?.enabled || Object.keys(EMITTERS)));
-
-  for (const harness of enabledHarnesses) {
-    const emitter = EMITTERS[harness];
-    if (!emitter) {
-      throw new Error(`Unknown harness declared in workspace.json: ${harness}`);
-    }
-    const harnessFiles = emitter(context);
-    for (const [relPath, content] of Object.entries(harnessFiles)) {
-      const normalized = normalizeLF(content);
-      const bytes = Buffer.byteLength(normalized, 'utf8');
-      const cap = HARNESS_PROMPT_CAPS_BYTES[harness];
-      if (relPath.endsWith('AGENTS.md') && cap && bytes > cap) {
-        throw new Error(`AGENTS.md (${bytes} B) exceeds cap for ${harness} (${cap} B)`);
-      }
-      outputs[relPath] = normalized;
-    }
-  }
+  }, enabledHarnesses);
 
   // Generate 3 lean XML maps (workspace.xml, mcp-servers.xml, external-sources.xml)
   outputs['maps/workspace.xml'] = renderXmlDocument({
@@ -191,35 +154,28 @@ function generateLocalMcpOutputs(layout, assets, effective, enabledHarnesses) {
         ...personal
       ]
     : personal;
-  if (!localMcpServers.length) return {};
-  const localDir = `${layout.runtimeDir}/local-mcp`;
-  const localOutputs = {};
-  localOutputs[`${localDir}/servers.json`] = `${JSON.stringify({
-    schemaVersion: 'local-mcp/1',
-    warning: 'Machine-specific MCP configuration. Keep this file private.',
-    servers: localMcpServers
-  }, null, 2)}\n`;
-  const localCtx = {
-    workspaceConfig: assets.workspaceConfig,
-    skills: [],
-    agents: [],
-    mcpServers: localMcpServers,
-    rootAgentsMd: ''
-  };
-  for (const harness of enabledHarnesses) {
-    const [srcKey, destKey] = LOCAL_MCP_OUTPUTS[harness];
-    const emitted = EMITTERS[harness](localCtx);
-    localOutputs[`${localDir}/${destKey}`] = normalizeLF(emitted[srcKey]);
-  }
-  return localOutputs;
+  return compileLocalMcpOutputs(layout.runtimeDir, localMcpServers, enabledHarnesses);
 }
 
 export async function generateOutputsMap(projectRoot, firstPartyAssets, options = {}) {
-  const layout = resolveWorkspacePaths(projectRoot);
-  const assets = firstPartyAssets ?? await loadFirstPartyAssets(projectRoot);
-  const { outputs, enabledHarnesses } = await generateSystemOutputs(layout.systemRoot, assets);
   const effective = await loadEffectiveConfig(projectRoot, options);
-  const scanReport = await scanExternalSources(projectRoot, { ...options, respectModules: true });
+  const { layout } = effective;
+  const assets = firstPartyAssets ?? await loadFirstPartyAssets(projectRoot, {
+    workspaceConfig: effective.workspaceConfig,
+    trackedModules: effective.trackedModules
+  });
+  const { outputs, enabledHarnesses } = await generateSystemOutputs(
+    layout.systemRoot,
+    assets,
+    effective.trackedModules,
+    effective.trackedHarnesses
+  );
+  const scanReport = await scanExternalSources(projectRoot, {
+    ...options,
+    respectModules: true,
+    effective,
+    firstPartyAssets: assets
+  });
   validateSources(scanReport);
   const localOutputs = generateLocalMcpOutputs(layout, assets, effective, enabledHarnesses);
   return { outputs, localOutputs, scanReport };
@@ -243,7 +199,7 @@ async function writeGeneratedFiles(root, outputs, { privateFiles = false } = {})
 async function syncLocalMcpFiles(root, runtimeDir, outputs) {
   const prefix = `${runtimeDir}/local-mcp`;
   const localDir = ensureWithinRoot(root, prefix);
-  const managedPaths = ['servers.json', ...Object.values(LOCAL_MCP_OUTPUTS).map(([, name]) => name)]
+  const managedPaths = ['servers.json', ...Object.values(LOCAL_MCP_FILENAMES)]
     .map((name) => `${prefix}/${name}`);
   const hadDirectory = await exists(localDir);
   if (hadDirectory && !(await fs.lstat(localDir)).isDirectory()) {
@@ -268,12 +224,10 @@ export async function syncWorkspace(projectRoot, {
   homeDir,
   ignoreGlobal = false
 } = {}) {
-  const layout = resolveWorkspacePaths(projectRoot);
-  const { workspaceRoot: root, systemRoot, runtimeDir, installed } = layout;
-  const assets = await loadFirstPartyAssets(root);
-  const { outputs, enabledHarnesses } = await generateSystemOutputs(systemRoot, assets);
-
   if (check) {
+    const { systemRoot } = resolveWorkspacePaths(projectRoot);
+    const assets = await loadFirstPartyAssets(systemRoot);
+    const { outputs } = await generateSystemOutputs(systemRoot, assets);
     const diffs = [];
     for (const [relPath, expected] of Object.entries(outputs)) {
       const absPath = ensureWithinRoot(systemRoot, relPath);
@@ -294,12 +248,28 @@ export async function syncWorkspace(projectRoot, {
   }
 
   const configOptions = { globalConfigPath, homeDir, ignoreGlobal };
-  const effective = await loadEffectiveConfig(root, configOptions);
+  const effective = await loadEffectiveConfig(projectRoot, configOptions);
+  const { workspaceRoot: root, systemRoot, runtimeDir, installed } = effective.layout;
+  const assets = await loadFirstPartyAssets(root, {
+    workspaceConfig: effective.workspaceConfig,
+    trackedModules: effective.trackedModules
+  });
+  const { outputs, enabledHarnesses } = await generateSystemOutputs(
+    systemRoot,
+    assets,
+    effective.trackedModules,
+    effective.trackedHarnesses
+  );
   const runtimeHarnesses = effective.effectiveHarnesses.filter((h) => enabledHarnesses.includes(h));
   if (!installed) await detachLegacyExternalSkillLinks(root, enabledHarnesses);
-  const scanReport = await scanExternalSources(root, { ...configOptions, respectModules: true });
+  const scanReport = await scanExternalSources(root, {
+    ...configOptions,
+    respectModules: true,
+    effective,
+    firstPartyAssets: assets
+  });
   validateSources(scanReport);
-  const localOutputs = generateLocalMcpOutputs(layout, assets, effective, installed ? runtimeHarnesses : enabledHarnesses);
+  const localOutputs = generateLocalMcpOutputs(effective.layout, assets, effective, installed ? runtimeHarnesses : enabledHarnesses);
 
   const skillsModule = effective.modules.skills;
   const disableSkills = skillsModule.enabled === false;

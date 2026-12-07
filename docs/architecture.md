@@ -1,4 +1,4 @@
-# AI-agents_workbench v6.7.0 - Architecture
+# AI-agents_workbench v6.8.0 - Architecture
 
 > Navigation: [Central documentation index](README.md) · [Modular architecture guide](guides/modular-architecture-and-config.md)
 

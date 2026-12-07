@@ -4,14 +4,11 @@ import path from 'node:path';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { exists, readJson, writeJsonLF } from '../lib/fs-utils.mjs';
 import {
-  applyManagedCopy,
-  collectDirectoryInventory,
-  createDirLink,
+  inspectManagedTarget,
   lstatIfPresent,
   normalizeComparePath,
-  readResolvedLinkTarget,
-  removeManagedCopy,
-  replaceManagedCopyWithLink
+  reconcileManagedTarget,
+  removeManagedTarget
 } from '../lib/link-utils.mjs';
 import { loadEffectiveConfig } from '../config/index.mjs';
 import { filterByIncludeExclude } from '../modules/registry.mjs';
@@ -19,46 +16,26 @@ import { resolveHarnessWireDirs } from '../harnesses/registry.mjs';
 
 export const MANAGED_MARKER_FILE = '.aiw-managed-wire.json';
 
-export function resolveUserConfigDirs(homeDir = os.homedir()) {
-  return resolveHarnessWireDirs(homeDir);
+async function readWireMarker(destPath, expectedSource) {
+  try {
+    const marker = await readJson(path.join(destPath, MANAGED_MARKER_FILE));
+    const managed = marker?.managedBy === 'ai-agents_workbench'
+      && typeof marker?.source === 'string'
+      && normalizeComparePath(marker.source) === normalizeComparePath(expectedSource);
+    return {
+      managed,
+      managedFiles: Array.isArray(marker?.managedFiles) ? marker.managedFiles : null
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function inspectDestinationOwnership(destPath, expectedSource) {
-  const stat = await lstatIfPresent(destPath);
-  if (!stat) {
-    return { exists: false, managed: false, kind: 'missing', managedFiles: null };
-  }
-
-  if (stat.isSymbolicLink()) {
-    const resolvedTarget = await readResolvedLinkTarget(destPath);
-    return {
-      exists: true,
-      managed: resolvedTarget === normalizeComparePath(expectedSource),
-      kind: 'link',
-      linkTarget: resolvedTarget,
-      managedFiles: null
-    };
-  }
-
-  if (stat.isDirectory()) {
-    const markerPath = path.join(destPath, MANAGED_MARKER_FILE);
-    try {
-      const marker = await readJson(markerPath);
-      const isManaged = marker?.managedBy === 'ai-agents_workbench'
-        && typeof marker?.source === 'string'
-        && normalizeComparePath(marker.source) === normalizeComparePath(expectedSource);
-      return {
-        exists: true,
-        managed: Boolean(isManaged),
-        kind: isManaged ? 'copy' : 'directory',
-        managedFiles: Array.isArray(marker?.managedFiles) ? marker.managedFiles : null
-      };
-    } catch {
-      return { exists: true, managed: false, kind: 'directory', managedFiles: null };
-    }
-  }
-
-  return { exists: true, managed: false, kind: 'file', managedFiles: null };
+  return inspectManagedTarget(destPath, {
+    expectedSource,
+    readCopyMarker: (dir) => readWireMarker(dir, expectedSource)
+  });
 }
 
 export async function planGlobalWire(projectRoot, {
@@ -69,7 +46,7 @@ export async function planGlobalWire(projectRoot, {
 } = {}) {
   const { workspaceRoot: root, systemRoot } = resolveWorkspacePaths(projectRoot);
   const sourceSkills = path.join(systemRoot, 'skills');
-  const targets = resolveUserConfigDirs(homeDir);
+  const targets = resolveHarnessWireDirs(homeDir);
   const effective = unwire ? null : await loadEffectiveConfig(root, { globalConfigPath, homeDir });
   const selected = harnesses && harnesses.length > 0
     ? harnesses
@@ -88,6 +65,7 @@ export async function planGlobalWire(projectRoot, {
       managed: ownership.managed,
       destinationKind: ownership.kind,
       managedFiles: ownership.managedFiles,
+      ownership,
       conflict: ownership.exists && !ownership.managed
     });
   }
@@ -105,13 +83,10 @@ export async function planGlobalWire(projectRoot, {
     const userSkills = path.join(userAgents, 'skills');
     let blocked;
     for (const dir of [userAgents, userSkills]) {
-      try {
-        if (!(await fs.lstat(dir)).isDirectory()) {
-          blocked = dir;
-          break;
-        }
-      } catch (err) {
-        if (err?.code !== 'ENOENT') throw err;
+      const stat = await lstatIfPresent(dir);
+      if (stat && !stat.isDirectory()) {
+        blocked = dir;
+        break;
       }
     }
     if (blocked) {
@@ -192,86 +167,44 @@ export async function applyGlobalWire(projectRoot, {
 
     await fs.mkdir(path.dirname(item.destination), { recursive: true });
 
-    if (copy) {
-      if (item.destinationKind === 'link') {
-        await fs.unlink(item.destination);
-      }
-      try {
-        const copyRes = await applyManagedCopy(item.destination, item.source, {
-          previousManagedFiles: item.managedFiles || [],
-          markerFilename: MANAGED_MARKER_FILE
-        });
-        await writeJsonLF(path.join(item.destination, MANAGED_MARKER_FILE), {
-          managedBy: 'ai-agents_workbench',
-          harness: item.harness,
-          source: path.resolve(item.source),
-          mode: 'copy',
-          managedFiles: copyRes.managedFiles
-        });
-        results.push({
-          ...item,
-          applied: true,
-          conflict: false,
-          mode: 'copy'
-        });
-      } catch (err) {
-        results.push({
-          ...item,
-          applied: false,
-          conflict: true,
-          mode: 'conflict',
-          reason: err instanceof Error ? err.message : String(err)
-        });
-      }
+    let res;
+    try {
+      res = await reconcileManagedTarget(item.destination, item.source, {
+        ownership: item.ownership,
+        copy,
+        platform,
+        markerFilename: MANAGED_MARKER_FILE
+      });
+    } catch (err) {
+      results.push({
+        ...item,
+        applied: false,
+        conflict: true,
+        mode: 'conflict',
+        reason: err instanceof Error ? err.message : String(err)
+      });
       continue;
     }
 
-    let conversion;
-    if (item.destinationKind === 'copy') {
-      if (!Array.isArray(item.managedFiles)) {
-        results.push({
-          ...item,
-          applied: false,
-          conflict: true,
-          mode: 'conflict',
-          reason: 'Managed copy marker missing file inventory; refusing recursive delete'
-        });
-        continue;
-      }
-      conversion = await replaceManagedCopyWithLink(item.destination, item.source, {
-        managedFiles: item.managedFiles,
-        markerFilename: MANAGED_MARKER_FILE,
-        platform
+    if (res.conflict) {
+      results.push({
+        ...item,
+        applied: false,
+        conflict: true,
+        mode: 'conflict',
+        ...(res.preservedFiles?.length ? { preservedFiles: res.preservedFiles } : {}),
+        reason: res.reason
       });
-      if (conversion.preservedFiles.length > 0) {
-        results.push({
-          ...item,
-          applied: false,
-          conflict: true,
-          mode: 'conflict',
-          preservedFiles: conversion.preservedFiles,
-          reason: 'Cannot replace managed copy with symlink while user-added or modified files exist'
-        });
-        continue;
-      }
+      continue;
     }
 
-    const linkRes = conversion?.link ?? await createDirLink(item.destination, item.source, {
-      copy: false,
-      platform,
-      replaceExisting: item.destinationKind === 'link'
-    });
-
-    if (linkRes.mode === 'copy-fallback') {
-      const managedFiles = await collectDirectoryInventory(item.destination, {
-        excludeFiles: [MANAGED_MARKER_FILE]
-      });
+    if (res.mode === 'copy' || res.mode === 'copy-fallback') {
       await writeJsonLF(path.join(item.destination, MANAGED_MARKER_FILE), {
         managedBy: 'ai-agents_workbench',
         harness: item.harness,
         source: path.resolve(item.source),
-        mode: linkRes.mode,
-        managedFiles
+        mode: res.mode,
+        managedFiles: res.managedFiles
       });
     }
 
@@ -279,8 +212,8 @@ export async function applyGlobalWire(projectRoot, {
       ...item,
       applied: true,
       conflict: false,
-      mode: linkRes.mode,
-      ...(conversion?.recoveryPath ? { recoveryPath: conversion.recoveryPath } : {})
+      mode: res.mode,
+      ...(res.recoveryPath ? { recoveryPath: res.recoveryPath } : {})
     });
   }
 
@@ -332,45 +265,30 @@ export async function unwireGlobalWire(projectRoot, {
       continue;
     }
 
-    if (item.destinationKind === 'link') {
-      await fs.unlink(item.destination);
+    const res = await removeManagedTarget(item.destination, {
+      ownership: item.ownership,
+      markerFilename: MANAGED_MARKER_FILE
+    });
+    if (res.conflict) {
       results.push({
         ...item,
-        removed: true,
-        conflict: false,
-        status: 'removed',
-        removedKind: 'link',
-        preservedFiles: [],
-        directoryRemoved: true
+        removed: false,
+        conflict: true,
+        status: 'conflict',
+        reason: res.reason ?? 'Refusing to remove unmanaged destination not owned by ai-agents_workbench'
       });
       continue;
     }
 
-    if (item.destinationKind === 'copy') {
-      if (!Array.isArray(item.managedFiles)) {
-        results.push({
-          ...item,
-          removed: false,
-          conflict: true,
-          status: 'conflict',
-          reason: 'Managed copy marker missing file inventory; refusing recursive delete'
-        });
-        continue;
-      }
-      const res = await removeManagedCopy(item.destination, {
-        managedFiles: item.managedFiles,
-        markerFilename: MANAGED_MARKER_FILE
-      });
-      results.push({
-        ...item,
-        removed: true,
-        conflict: false,
-        status: res.preservedFiles.length > 0 ? 'removed-partial' : 'removed',
-        removedKind: 'copy',
-        preservedFiles: res.preservedFiles,
-        directoryRemoved: res.directoryRemoved
-      });
-    }
+    results.push({
+      ...item,
+      removed: res.removed,
+      conflict: false,
+      status: res.status,
+      removedKind: res.removedKind,
+      preservedFiles: res.preservedFiles ?? [],
+      directoryRemoved: res.directoryRemoved
+    });
   }
 
   return {

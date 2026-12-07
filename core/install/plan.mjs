@@ -4,6 +4,7 @@ import path from 'node:path';
 import { readJson } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths, SYSTEM_DIR } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
+import { buildDefaultLocalConfig } from '../config/index.mjs';
 import { MODULE_DEFINITIONS } from '../modules/registry.mjs';
 import { listPayloadFiles } from './manifest.mjs';
 
@@ -193,22 +194,8 @@ export async function buildInstallPlan(sourceRoot, {
     : [...BASELINE_STANDARDS];
 
   const harnessesChanged = !sameSet(selectedHarnesses, TARGET_HARNESSES);
-  const localConfig = harnessesChanged
-    ? {
-        $schema: './rules/org-policy/global-config.schema.json',
-        schemaVersion: 'global-config/1',
-        modules: {
-          harnesses: { enabled: selectedHarnesses }
-        },
-        harnesses: {},
-        kb: { extraCatalogs: [] },
-        mcp: { servers: [] }
-      }
-    : null;
+  const localConfig = harnessesChanged ? buildDefaultLocalConfig({ enabledHarnesses: selectedHarnesses }) : null;
 
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const sourceLog = path.join(source, 'tmp', 'install', `install-${stamp}.log`);
-  const destLog = path.join(systemRoot, 'tmp', 'install.log');
   const warnings = [];
   if (selectedHarnesses.length === 0) {
     warnings.push('No harness selected; the workspace will keep the full tracked adapter baseline.');
@@ -243,8 +230,6 @@ export async function buildInstallPlan(sourceRoot, {
     linkCli: Boolean(linkCli),
     globalConfigPath,
     homeDir,
-    sourceLog,
-    destLog,
     warnings
   };
 }

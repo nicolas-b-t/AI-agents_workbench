@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { exists, readJson, walkFiles } from '../lib/fs-utils.mjs';
-import { SYMLINK_HARNESSES } from '../harnesses/registry.mjs';
+import { exists, readJson } from '../lib/fs-utils.mjs';
+import { collectAuditableFiles } from './portability.mjs';
 
 const MANDATED_NAMES = new Set([
   'AGENTS.md',
@@ -35,29 +35,13 @@ const MANDATED_NAMES = new Set([
 
 const KEBAB_ASCII_RE = /^[a-z0-9][a-z0-9._-]*$/;
 
-const RUNTIME_MOUNT_PREFIXES = [
-  '.agents/skills',
-  ...SYMLINK_HARNESSES.map((harness) => `adapters/${harness}/skills`)
-];
-
-export async function runOrgPolicyAudit(projectRoot, { installed = false } = {}) {
+export async function runOrgPolicyAudit(projectRoot, { walked: prewalked, installed = false } = {}) {
   const root = path.resolve(projectRoot);
   const findings = [];
-
-  const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
-  if (installed) ignoreDirs.add('runtime');
-  const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: false });
+  const rawWalked = prewalked ?? await collectAuditableFiles(root, { installed });
+  const walked = rawWalked.filter((item) => !item.isSymlink);
 
   for (const item of walked) {
-    if (
-      item.relPath === 'workspace.local.json'
-      || item.relPath === '.agents/runtime-config.json'
-      || item.relPath.startsWith('.agents/local-mcp/')
-      || (installed && item.relPath.startsWith('adapters/dsh/skills/'))
-      || RUNTIME_MOUNT_PREFIXES.some((p) => item.relPath === p || item.relPath.startsWith(`${p}/`))
-    ) {
-      continue;
-    }
     const parts = item.relPath.split('/');
     const dirDepth = parts.length - 1;
 

@@ -1,6 +1,6 @@
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import { TARGET_HARNESSES } from '../harnesses/registry.mjs';
-import { detectAll, installGit, manualHarnessHint } from './detect.mjs';
+import { detectAll, installAndRefreshGit, manualHarnessHint } from './detect.mjs';
 import { createPrompt } from './prompt.mjs';
 import { buildInstallPlan, defaultDestination, normalizeVerifyMode, summarizePlan } from './plan.mjs';
 import { runInstall } from './run.mjs';
@@ -15,7 +15,7 @@ const SILENT = Object.freeze({
   review() {}
 });
 
-async function maybeInstallGit(ui, detection, options, interactive) {
+async function maybeInstallGit(ui, detection, options, interactive, detect) {
   if (detection.git.installed) return { git: detection.git, attempted: null };
 
   const packageManager = detection.packageManager;
@@ -28,16 +28,14 @@ async function maybeInstallGit(ui, detection, options, interactive) {
   }
 
   if (wantsInstall && packageManager) {
-    const result = await installGit({
+    const { result, git } = await installAndRefreshGit({
       packageManager,
+      homeDir: options.homeDir,
       dryRun: Boolean(options.dryRun),
-      quiet: Boolean(options.json)
+      quiet: Boolean(options.json),
+      detect
     });
-    if (result.ok && !result.dryRun) {
-      const refreshed = await detectAll({ homeDir: options.homeDir });
-      return { git: refreshed.git, attempted: result };
-    }
-    return { git: detection.git, attempted: result };
+    return { git: git ?? detection.git, attempted: result };
   }
 
   if (!detection.git.installed) {
@@ -51,19 +49,20 @@ export async function installWorkspace(sourceRoot, options = {}) {
   if (options.merge) {
     throw new Error('--merge has been retired. Choose an empty installation folder and copy your files after setup.');
   }
-  const interactive =
-    !options.yes && !options.json && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
-  const ui = options.json ? SILENT : createPrompt({ interactive });
+  const interactive = options.interactive
+    ?? (!options.yes && !options.json && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY));
+  const ui = options.prompt ?? (options.json ? SILENT : createPrompt({ interactive }));
+  const detect = options.detect ?? detectAll;
   const verifyMode = normalizeVerifyMode(options.verify);
   const report = { ok: false, applied: false, source, warnings: [] };
 
-  const detection = await detectAll({ homeDir: options.homeDir });
+  const detection = await detect({ homeDir: options.homeDir });
   report.detection = detection;
   if (!detection.node.ok) {
     throw new Error(`Node.js 22 or newer is required; found ${detection.node.version}`);
   }
 
-  const gitResult = await maybeInstallGit(ui, detection, options, interactive);
+  const gitResult = await maybeInstallGit(ui, detection, options, interactive, detect);
   report.git = gitResult.git;
   if (gitResult.attempted) report.gitInstall = gitResult.attempted;
 

@@ -1,6 +1,6 @@
 {
   "name": "ai-agents_workbench",
-  "version": "6.7.0",
+  "version": "6.8.0",
   "description": "Portable multi-harness workbench for AI coding agents with isolated stdio MCPs, BYODB catalog lookup, manual-pull quarantine, and a zero-dependency Node ESM CLI.",
   "type": "module",
   "license": "Apache-2.0",

@@ -4,16 +4,11 @@ import path from 'node:path';
 import { DEFAULT_IGNORE_DIRS, ensureWithinRoot, exists, readJson, readTextLF, toPosix, writeJsonLF } from '../lib/fs-utils.mjs';
 import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import {
-  applyManagedCopy,
-  checkManagedCopy,
-  collectDirectoryInventory,
-  createDirLink,
-  inspectManagedCopy,
+  inspectManagedTarget,
   lstatIfPresent,
   normalizeComparePath,
-  readResolvedLinkTarget,
-  removeManagedCopy,
-  replaceManagedCopyWithLink,
+  reconcileManagedTarget,
+  removeManagedTarget,
   walkRelativeFiles
 } from '../lib/link-utils.mjs';
 import { scanSecretsInTarget } from '../security/scanner.mjs';
@@ -44,11 +39,15 @@ function matchesManagedLinkEntry(root, entry, resolvedTarget) {
     return false;
   }
   try {
-    const safeSource = ensureWithinRoot(root, entry.source);
-    return resolvedTarget === normalizeComparePath(safeSource);
+    return resolvedTarget === normalizeComparePath(ensureWithinRoot(root, entry.source));
   } catch {
     return false;
   }
+}
+
+function entryCopyMarker(entry) {
+  if (!Array.isArray(entry?.managedFiles)) return null;
+  return { managed: true, managedFiles: entry.managedFiles };
 }
 
 export async function detachLegacyExternalSkillLinks(root, enabledHarnesses) {
@@ -60,9 +59,11 @@ export async function detachLegacyExternalSkillLinks(root, enabledHarnesses) {
       if (typeof entry?.source !== 'string' || !/^(sources|overrides)\//.test(entry.source)
         || slug !== path.basename(slug) || slug === '.' || slug === '..') continue;
       const target = path.join(mount, slug);
-      if ((await lstatIfPresent(target))?.isSymbolicLink()
-        && matchesManagedLinkEntry(root, entry, await readResolvedLinkTarget(target))) {
-        await fs.unlink(target);
+      const ownership = await inspectManagedTarget(target, {
+        matchLink: (resolved) => matchesManagedLinkEntry(root, entry, resolved)
+      });
+      if (ownership.kind === 'link' && ownership.managed) {
+        await removeManagedTarget(target, { ownership });
       }
     }
   }
@@ -85,23 +86,21 @@ async function loadCoreSkillDirs(root) {
 }
 
 async function ensureMountDirectory(mountDir, legacyCoreSkillsDir, check) {
-  const stat = await lstatIfPresent(mountDir);
-  if (!stat) {
+  const ownership = await inspectManagedTarget(mountDir, { expectedSource: legacyCoreSkillsDir });
+  if (ownership.kind === 'missing') {
     if (!check) await fs.mkdir(mountDir, { recursive: true });
     return false;
   }
-
-  if (stat.isSymbolicLink()) {
-    if (await readResolvedLinkTarget(mountDir) === normalizeComparePath(legacyCoreSkillsDir)) {
+  if (ownership.kind === 'link') {
+    if (ownership.exactLink) {
       if (check) return true;
-      await fs.unlink(mountDir);
+      await removeManagedTarget(mountDir, { ownership });
       await fs.mkdir(mountDir, { recursive: true });
       return false;
     }
     throw new Error(`Refusing to replace unmanaged symlink at mount path: ${mountDir}`);
   }
-
-  if (!stat.isDirectory()) {
+  if (ownership.kind !== 'directory') {
     throw new Error(`Expected directory at mount path: ${mountDir}`);
   }
   return false;
@@ -123,79 +122,47 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
   for (const skill of desiredSkills) {
     const targetPath = path.join(mountDir, skill.slug);
     const prevEntry = Object.hasOwn(previousEntries, skill.slug) ? previousEntries[skill.slug] : null;
-    const stat = await lstatIfPresent(targetPath);
-    const isLink = stat?.isSymbolicLink();
-    const target = isLink ? await readResolvedLinkTarget(targetPath) : null;
-    const correctLink = isLink && target === normalizeComparePath(skill.dirPath);
-    const isManagedLink = isLink && (correctLink || matchesManagedLinkEntry(root, prevEntry, target));
-    const isManagedCopy = stat?.isDirectory() && Array.isArray(prevEntry?.managedFiles);
-    const isManaged = isManagedLink || isManagedCopy;
-    if (stat && !isManaged) {
+    const ownership = await inspectManagedTarget(targetPath, {
+      expectedSource: skill.dirPath,
+      matchLink: (resolved) => matchesManagedLinkEntry(root, prevEntry, resolved),
+      readCopyMarker: () => entryCopyMarker(prevEntry)
+    });
+    if (ownership.exists && !ownership.managed) {
       throw new Error(
         `Refusing to overwrite unmanaged skill in ${toPosix(path.relative(root, targetPath))}`
       );
     }
 
-    const keepFallback = !copy && !skill.snapshotPath && isManagedCopy && prevEntry.mode === 'copy-fallback';
-    if (copy || skill.snapshotPath || keepFallback) {
-      const sourceDir = skill.snapshotPath ?? skill.dirPath;
-      const options = { previousManagedFiles: prevEntry?.managedFiles || [] };
-      if (check) {
-        if (!isLink) await checkManagedCopy(targetPath, sourceDir, options);
-        continue;
-      }
-      if (isLink) await fs.unlink(targetPath);
-      const copyRes = await applyManagedCopy(targetPath, sourceDir, options);
-      const mode = keepFallback ? 'copy-fallback' : 'copy';
-      changed ||= Boolean(isLink || copyRes.changed);
-      nextEntries[skill.slug] = {
-        origin: skill.origin,
-        source: toPosix(path.relative(root, skill.dirPath)),
-        mode,
-        managedFiles: copyRes.managedFiles
-      };
-      projected.push({ slug: skill.slug, mode, linkPath: targetPath, targetPath: skill.dirPath });
-      continue;
-    }
-
-    let conversion;
-    if (isManagedCopy) {
-      const options = { managedFiles: prevEntry.managedFiles, platform };
-      conversion = check
-        ? await inspectManagedCopy(targetPath, options)
-        : await replaceManagedCopyWithLink(targetPath, skill.dirPath, options);
-      if (conversion.preservedFiles.length > 0) {
-        throw new Error(
-          `Refusing to replace managed skill copy containing user edits: ${toPosix(path.relative(root, targetPath))}`
-        );
-      }
+    const forceCopyFallback = Boolean(skill.snapshotPath)
+      || (ownership.kind === 'copy' && prevEntry?.mode === 'copy-fallback');
+    const sourceDir = (copy || forceCopyFallback) ? (skill.snapshotPath ?? skill.dirPath) : skill.dirPath;
+    const res = await reconcileManagedTarget(targetPath, sourceDir, {
+      ownership,
+      copy,
+      forceCopyFallback,
+      check,
+      platform
+    });
+    if (res.conflict) {
+      throw new Error(
+        `Refusing to replace managed skill copy containing user edits: ${toPosix(path.relative(root, targetPath))}`
+      );
     }
     if (check) continue;
-    let linkRes;
-    if (correctLink) {
-      const mode = platform === 'win32' ? 'junction' : 'symlink';
-      linkRes = { mode, linkPath: targetPath, targetPath: skill.dirPath };
-    } else {
-      linkRes = conversion?.link ?? await createDirLink(targetPath, skill.dirPath, {
-        platform,
-        replaceExisting: isManagedLink
-      });
-      changed = true;
-    }
-    const managedFiles = linkRes.mode === 'copy-fallback'
-      ? await collectDirectoryInventory(targetPath)
-      : undefined;
 
+    changed ||= res.changed;
     nextEntries[skill.slug] = {
       origin: skill.origin,
       source: toPosix(path.relative(root, skill.dirPath)),
-      mode: linkRes.mode,
-      ...(managedFiles ? { managedFiles } : {})
+      mode: res.mode,
+      ...(res.managedFiles ? { managedFiles: res.managedFiles } : {})
     };
     projected.push({
       slug: skill.slug,
-      ...linkRes,
-      ...(conversion?.recoveryPath ? { recoveryPath: conversion.recoveryPath } : {})
+      mode: res.mode,
+      linkPath: targetPath,
+      targetPath: skill.dirPath,
+      ...(res.recoveryPath ? { recoveryPath: res.recoveryPath } : {})
     });
   }
   if (check) return;
@@ -206,17 +173,14 @@ async function projectMountDir(mountDir, desiredSkills, { root, systemRoot, copy
     if (!oldSlug || oldSlug !== path.basename(oldSlug) || oldSlug === '.' || oldSlug === '..') continue;
     const oldTarget = ensureWithinRoot(mountDir, oldSlug);
     if (oldTarget === path.resolve(mountDir)) continue;
-    const stat = await lstatIfPresent(oldTarget);
-    if (!stat) continue;
 
-    if (stat.isSymbolicLink()
-      && matchesManagedLinkEntry(root, oldEntry, await readResolvedLinkTarget(oldTarget))) {
-      await fs.unlink(oldTarget);
-      changed = true;
-    } else if (stat.isDirectory() && Array.isArray(oldEntry?.managedFiles)) {
-      const removal = await removeManagedCopy(oldTarget, { managedFiles: oldEntry.managedFiles });
-      changed ||= removal.directoryRemoved || removal.removedFiles.length > 0;
-    }
+    const ownership = await inspectManagedTarget(oldTarget, {
+      matchLink: (resolved) => matchesManagedLinkEntry(root, oldEntry, resolved),
+      readCopyMarker: () => entryCopyMarker(oldEntry)
+    });
+    if (!ownership.managed) continue;
+    const removal = await removeManagedTarget(oldTarget, { ownership });
+    changed ||= removal.directoryRemoved || removal.removedFiles.length > 0;
   }
 
   const manifestChanged = await writeJsonLF(manifestPath, {

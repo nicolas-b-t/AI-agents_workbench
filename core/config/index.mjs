@@ -38,6 +38,30 @@ function cfgHasOverrides(cfg) {
   return false;
 }
 
+export function resolveConfigPath(projectRoot, { scope = 'global', globalConfigPath, homeDir } = {}) {
+  if (scope !== 'global' && scope !== 'local') {
+    throw new Error(`Invalid config scope "${scope}": expected "global" or "local"`);
+  }
+  if (scope === 'global') {
+    return resolveGlobalConfigPath({ globalConfigPath, homeDir });
+  }
+  const { systemRoot, localConfig } = resolveWorkspacePaths(projectRoot);
+  return ensureWithinRoot(systemRoot, localConfig);
+}
+
+export function resolveTrackedHarnesses(workspaceConfig = {}, trackedModules = resolveModulesState({ workspaceConfig })) {
+  if (trackedModules.harnesses?.enabled === false) {
+    return [];
+  }
+  if (Array.isArray(trackedModules.harnesses?.harnesses)) {
+    return [...trackedModules.harnesses.harnesses];
+  }
+  if (Array.isArray(workspaceConfig?.harnesses?.enabled)) {
+    return [...workspaceConfig.harnesses.enabled];
+  }
+  return [...TARGET_HARNESSES];
+}
+
 function resolveEffectiveHarnesses(workspaceConfig, globalConfig, localConfig, modules) {
   if (modules.harnesses?.enabled === false) {
     return [];
@@ -141,7 +165,8 @@ export async function loadEffectiveConfig(projectRoot, {
   homeDir,
   ignoreGlobal = false
 } = {}) {
-  const { installed, workspaceRoot, systemRoot, localConfig: localPath } = resolveWorkspacePaths(projectRoot);
+  const layout = resolveWorkspacePaths(projectRoot);
+  const { installed, workspaceRoot, systemRoot, localConfig: localPath } = layout;
   const resolvedGlobalPath = resolveGlobalConfigPath({ globalConfigPath, homeDir });
   const skipGlobal = Boolean(ignoreGlobal) || process.env.AIW_IGNORE_GLOBAL_CONFIG === '1';
 
@@ -149,6 +174,8 @@ export async function loadEffectiveConfig(projectRoot, {
   const globalConfig = skipGlobal ? null : await readOptionalJson(resolvedGlobalPath);
   const localConfig = await readOptionalJson(ensureWithinRoot(systemRoot, localPath));
 
+  const trackedModules = resolveModulesState({ workspaceConfig });
+  const trackedHarnesses = resolveTrackedHarnesses(workspaceConfig, trackedModules);
   const modules = resolveModulesState({
     workspaceConfig,
     globalConfig,
@@ -167,11 +194,14 @@ export async function loadEffectiveConfig(projectRoot, {
   const hasUserOverrides = cfgHasOverrides(globalConfig) || cfgHasOverrides(localConfig) || localMcpServers.length > 0;
 
   return {
+    layout,
     workspaceConfig,
     globalConfig,
     localConfig,
     globalConfigPath: resolvedGlobalPath,
     hasUserOverrides,
+    trackedModules,
+    trackedHarnesses,
     modules,
     effectiveHarnesses,
     extraCatalogs,
@@ -198,11 +228,11 @@ export function buildDefaultGlobalConfig() {
   };
 }
 
-function buildDefaultLocalConfig() {
+export function buildDefaultLocalConfig({ enabledHarnesses } = {}) {
   return {
     $schema: './rules/org-policy/global-config.schema.json',
     schemaVersion: 'global-config/1',
-    modules: {},
+    modules: Array.isArray(enabledHarnesses) ? { harnesses: { enabled: enabledHarnesses } } : {},
     harnesses: {},
     kb: {
       extraCatalogs: []
@@ -219,13 +249,7 @@ export async function initConfigFile(projectRoot, {
   homeDir,
   force = false
 } = {}) {
-  if (scope !== 'global' && scope !== 'local') {
-    throw new Error(`Invalid config scope "${scope}": expected "global" or "local"`);
-  }
-  const { systemRoot, localConfig } = resolveWorkspacePaths(projectRoot);
-  const targetPath = scope === 'global'
-    ? resolveGlobalConfigPath({ globalConfigPath, homeDir })
-    : ensureWithinRoot(systemRoot, localConfig);
+  const targetPath = resolveConfigPath(projectRoot, { scope, globalConfigPath, homeDir });
 
   const alreadyExists = await exists(targetPath);
   if (alreadyExists && !force) {
@@ -255,14 +279,7 @@ export async function setModuleEnabled(projectRoot, moduleId, enabled, {
   if (def.required && enabled === false) {
     throw new Error(`Module "${moduleId}" is required and cannot be disabled`);
   }
-  if (scope !== 'global' && scope !== 'local') {
-    throw new Error(`Invalid config scope "${scope}": expected "global" or "local"`);
-  }
-
-  const { systemRoot, localConfig } = resolveWorkspacePaths(projectRoot);
-  const configPath = scope === 'global'
-    ? resolveGlobalConfigPath({ globalConfigPath, homeDir })
-    : ensureWithinRoot(systemRoot, localConfig);
+  const configPath = resolveConfigPath(projectRoot, { scope, globalConfigPath, homeDir });
 
   const existing = await readOptionalJson(configPath);
   const cfg = existing && typeof existing === 'object'

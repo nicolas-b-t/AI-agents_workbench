@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TARGET_HARNESSES } from '../core/compiler/capabilities.mjs';
+import { TARGET_HARNESSES } from '../core/harnesses/registry.mjs';
 import { syncWorkspace } from '../core/compiler/index.mjs';
 import { installWorkspace } from '../core/install/index.mjs';
 import { listPayloadFiles } from '../core/install/manifest.mjs';

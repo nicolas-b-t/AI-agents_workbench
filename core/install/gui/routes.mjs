@@ -1,14 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { detectAll, gitInstallCommand, installGit } from '../detect.mjs';
+import { detectAll, gitInstallCommand, installAndRefreshGit } from '../detect.mjs';
 import {
   buildInstallCommands,
   buildInstallPlan,
   normalizeInstallOptions,
   summarizePlan
 } from '../plan.mjs';
-import { previewWire, summarizeWire } from '../apply.mjs';
-import { runInstall } from '../run.mjs';
+import { previewWire, runInstall, summarizeWire } from '../run.mjs';
 
 /** Construct an Error annotated with HTTP status and machine error code. */
 export function httpError(status, code, message) {
@@ -145,11 +144,12 @@ export function createApiHandler({
       json(res, 202, { ok: true, jobId: handle.job.id, command });
       handle.emit({ type: 'log', level: 'info', message: `running ${command}` });
 
-      installGit({
+      installAndRefreshGit({
         packageManager: detection.packageManager,
+        homeDir,
         onLog: (line) => handle.emit({ type: 'log', level: 'info', message: line }),
         signal: handle.job.controller.signal
-      }).then(async (resGit) => {
+      }).then(({ result: resGit, git: refreshedGit }) => {
         if (resGit.aborted) {
           handle.cancel('Git installation cancelled');
           return;
@@ -158,11 +158,10 @@ export function createApiHandler({
           handle.fail(resGit.error);
           return;
         }
-        const refreshed = await detectAll({ homeDir });
-        if (resGit.ok && refreshed.git.installed) {
+        if (resGit.ok && refreshedGit?.installed) {
           handle.complete(
-            { ok: true, git: refreshed.git, command },
-            { type: 'done', ok: true, git: refreshed.git }
+            { ok: true, git: refreshedGit, command },
+            { type: 'done', ok: true, git: refreshedGit }
           );
           return;
         }

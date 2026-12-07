@@ -34,7 +34,7 @@ Enable specific servers only in your runtime override/config when required (`ORG
 
 ## Model Tier Mapping
 
-`core/compiler/capabilities.mjs` maps abstract model tiers for `dsh` as:
+`core/harnesses/registry.mjs` maps abstract model tiers for `dsh` as:
 - `fast` -> `deepseek-chat`
 - `balanced` -> `deepseek-chat`
 - `reasoning` -> `deepseek-reasoner`

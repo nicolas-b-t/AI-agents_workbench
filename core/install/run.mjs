@@ -1,14 +1,18 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import {
-  applyWire,
-  copyPayload,
-  ensureGlobalConfig,
-  linkWorkspaceCli,
-  previewWire,
-  runSync,
-  summarizeWire,
-  writeLocalConfig
-} from './apply.mjs';
-import { createInstallLogger } from './log.mjs';
+  ensureWithinRoot,
+  exists,
+  readTextLF,
+  writePrivateJsonLF,
+  writeTextLF
+} from '../lib/fs-utils.mjs';
+import { LAYOUT_MARKER, OPERATOR_LAYOUT } from '../lib/workspace-paths.mjs';
+import { syncWorkspace } from '../compiler/index.mjs';
+import { initConfigFile, resolveGlobalConfigPath } from '../config/index.mjs';
+import { applyGlobalWire } from '../wire/index.mjs';
+import { runCommandAsync } from './command.mjs';
+import { requireEmptyDestination } from './plan.mjs';
 import { verifyInstall } from './verify.mjs';
 
 const SILENT_REPORTER = Object.freeze({
@@ -23,9 +27,168 @@ function abortError() {
   return error;
 }
 
+function createInstallLogger({ sourceRoot, systemRoot }) {
+  const lines = [];
+  const startedAt = new Date().toISOString();
+  const stamp = startedAt.replace(/[:.]/g, '-');
+  const sourceLog = path.join(sourceRoot, 'tmp', 'install', `install-${stamp}.log`);
+  const destLog = path.join(systemRoot, 'tmp', 'install.log');
+
+  function push(level, message) {
+    lines.push(`[${new Date().toISOString()}] ${level.padEnd(6)} ${message}`);
+  }
+
+  return {
+    sourceLog,
+    destLog,
+    startedAt,
+    lines,
+    info: (message) => push('INFO', message),
+    warn: (message) => push('WARN', message),
+    error: (message) => push('ERROR', message),
+    action: (message) => push('ACTION', message),
+    async flush({ writeDestination = true } = {}) {
+      const body = `${lines.join('\n')}\n`;
+      const written = [];
+      try {
+        await writeTextLF(sourceLog, body);
+        written.push(sourceLog);
+      } catch {
+        // A read-only source checkout must not fail the installation.
+      }
+      if (writeDestination) {
+        try {
+          await writeTextLF(destLog, body);
+          written.push(destLog);
+        } catch {
+          // The install report already contains the full result.
+        }
+      }
+      return { sourceLog, destLog, written };
+    }
+  };
+}
+
+export async function copyPayload(plan) {
+  await fs.mkdir(plan.dest, { recursive: true });
+  await requireEmptyDestination(plan.dest);
+  await fs.mkdir(ensureWithinRoot(plan.dest, plan.systemRoot));
+  for (const file of plan.payload) {
+    const target = ensureWithinRoot(plan.systemRoot, file.relPath);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    if (file.text) {
+      const content = await readTextLF(file.absPath);
+      await fs.writeFile(target, content && !content.endsWith('\n') ? `${content}\n` : content, { flag: 'wx' });
+    } else {
+      await fs.copyFile(file.absPath, target, fs.constants.COPYFILE_EXCL);
+    }
+  }
+  for (const folder of OPERATOR_LAYOUT.allDirs) {
+    await fs.mkdir(ensureWithinRoot(plan.dest, folder), { recursive: true });
+  }
+  for (const { source, target } of OPERATOR_LAYOUT.seededFiles) {
+    await fs.copyFile(path.join(plan.systemRoot, source), ensureWithinRoot(plan.dest, target), fs.constants.COPYFILE_EXCL);
+  }
+  await fs.writeFile(path.join(plan.systemRoot, LAYOUT_MARKER), '{"version":1}\n', { flag: 'wx' });
+  return { copied: plan.payload.length, skipped: 0 };
+}
+
+export async function writeLocalConfig(plan) {
+  if (!plan.localConfig) return { written: false, reason: 'baseline selection' };
+  const target = ensureWithinRoot(plan.systemRoot, 'workspace.local.json');
+  if (await exists(target)) {
+    return { written: false, path: target, reason: 'workspace.local.json already exists' };
+  }
+  await writePrivateJsonLF(target, plan.localConfig);
+  return { written: true, path: target };
+}
+
+export async function runSync(plan) {
+  return syncWorkspace(plan.dest, { copyLinks: plan.copyLinks, ignoreGlobal: true });
+}
+
+export async function ensureGlobalConfig(plan) {
+  const target = resolveGlobalConfigPath({
+    globalConfigPath: plan.globalConfigPath,
+    homeDir: plan.homeDir
+  });
+  if (await exists(target)) {
+    return { created: false, path: target, reason: 'global config already exists' };
+  }
+  try {
+    const result = await initConfigFile(plan.dest, {
+      scope: 'global',
+      globalConfigPath: plan.globalConfigPath,
+      homeDir: plan.homeDir
+    });
+    return { created: true, path: result.path };
+  } catch (err) {
+    return {
+      created: false,
+      path: target,
+      reason: err instanceof Error ? err.message : String(err)
+    };
+  }
+}
+
+export async function linkWorkspaceCli(plan, { signal, timeoutMs = 120000 } = {}) {
+  const spec = process.platform === 'win32'
+    ? { file: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', 'npm link'] }
+    : { file: 'npm', args: ['link'] };
+
+  const res = await runCommandAsync(spec.file, spec.args, {
+    cwd: plan.systemRoot,
+    timeoutMs,
+    signal
+  });
+  const trimmed = res.tail.trim().slice(-2000);
+  const output = res.error ? (trimmed || res.error) : trimmed;
+  return {
+    ok: res.ok,
+    command: 'npm link',
+    output
+  };
+}
+
+export async function previewWire(plan) {
+  return applyGlobalWire(plan.dest, {
+    homeDir: plan.homeDir,
+    harnesses: plan.harnesses,
+    dryRun: true,
+    copy: plan.wireCopy,
+    globalConfigPath: plan.globalConfigPath
+  });
+}
+
+export async function applyWire(plan) {
+  return applyGlobalWire(plan.dest, {
+    homeDir: plan.homeDir,
+    harnesses: plan.harnesses,
+    dryRun: false,
+    copy: plan.wireCopy,
+    globalConfigPath: plan.globalConfigPath
+  });
+}
+
+export function summarizeWire(result) {
+  if (!result) return null;
+  return {
+    ok: Boolean(result.ok),
+    dryRun: Boolean(result.dryRun),
+    actions: (result.actions ?? []).map((action) => ({
+      harness: action.harness,
+      destination: action.destination,
+      mode: action.mode,
+      applied: Boolean(action.applied),
+      conflict: Boolean(action.conflict),
+      reason: action.reason ?? null
+    }))
+  };
+}
+
 /**
  * Apply a prepared installation plan. The CLI and the visual installer call
- * this function, so both paths run the same copy, sync, verify, wire, and link
+ * this module, so both paths run the same copy, sync, verify, wire, and link
  * steps. The reporter receives structured events for progress display.
  */
 export async function runInstall(plan, options = {}, reporter = SILENT_REPORTER) {

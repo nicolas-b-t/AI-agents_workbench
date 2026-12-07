@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-agents_workbench",
-  "version": "6.7.0",
+  "version": "6.8.0",
   "description": "Portable workspace bundle for ChatGPT Universal Plugins (Desktop local executor for stdio MCPs)",
   "extensions": {
     "com.openai": {

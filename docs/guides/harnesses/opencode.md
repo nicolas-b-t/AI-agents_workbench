@@ -44,7 +44,7 @@ Set `AIW_PROJECT_ROOT` in your shell environment if you start OpenCode outside t
 
 ## Known Schema Gap and Workaround
 
-Note: `core/compiler/emitters/opencode.mjs` currently emits `.opencode/agents/*.md` with:
+Note: `core/compiler/targets.mjs` currently emits `.opencode/agents/*.md` with:
 - `permissions` as a key-value map (`edit`, `bash`) instead of an OpenCode V2 rule list,
 - `bash` instead of OpenCode V2's `shell` action, and
 - abstract `model` tiers (`balanced`, `reasoning`) instead of `provider/model`.

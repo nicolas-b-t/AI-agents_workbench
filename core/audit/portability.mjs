@@ -22,6 +22,28 @@ function isTextCandidate(relPath) {
   return TEXT_EXTENSIONS.has(ext) || base.startsWith('.');
 }
 
+function isRuntimeOrMountPath(relPath, installed) {
+  if (
+    relPath === 'workspace.local.json'
+    || relPath === '.agents/runtime-config.json'
+    || relPath.startsWith('.agents/local-mcp/')
+    || (installed && relPath.startsWith('adapters/dsh/skills/'))
+  ) {
+    return true;
+  }
+  return SYMLINK_MOUNT_PREFIXES.some((prefix) => relPath === prefix || relPath.startsWith(`${prefix}/`));
+}
+
+/**
+ * Walk a workspace system directory once and filter out runtime/symlink-mount entries.
+ */
+export async function collectAuditableFiles(systemRoot, { installed = false } = {}) {
+  const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
+  if (installed) ignoreDirs.add('runtime');
+  const raw = await walkFiles(systemRoot, { ignoreDirs, includeSymlinks: true });
+  return raw.filter((item) => !isRuntimeOrMountPath(item.relPath, installed));
+}
+
 async function existsExactCase(rootDir, relPath) {
   const cleanRel = relPath.replace(/^\.\//, '');
   const segments = cleanRel.split('/').filter(Boolean);
@@ -41,27 +63,16 @@ async function existsExactCase(rootDir, relPath) {
   return true;
 }
 
-export async function runPortabilityAudit(projectRoot) {
-  const { systemRoot: root, installed } = resolveWorkspacePaths(projectRoot);
+export async function runPortabilityAudit(projectRoot, { walked: prewalked, installed: preInstalled } = {}) {
+  const layout = resolveWorkspacePaths(projectRoot);
+  const root = layout.systemRoot;
+  const installed = preInstalled ?? layout.installed;
+  const walked = prewalked ?? await collectAuditableFiles(root, { installed });
   const findings = [];
-  const ignoreDirs = new Set(['.git', 'node_modules', 'projects', 'sources', 'my-knowledge', 'tmp']);
-  if (installed) ignoreDirs.add('runtime');
-  const walked = await walkFiles(root, { ignoreDirs, includeSymlinks: true });
 
   for (const item of walked) {
     const rel = item.relPath;
-    if (
-      rel === 'workspace.local.json'
-      || rel === '.agents/runtime-config.json'
-      || rel.startsWith('.agents/local-mcp/')
-      || (installed && rel.startsWith('adapters/dsh/skills/'))
-    ) {
-      continue;
-    }
-    const isExpectedMount = SYMLINK_MOUNT_PREFIXES.some((p) => rel === p || rel.startsWith(`${p}/`));
-    if (isExpectedMount) {
-      continue;
-    }
+    if (isRuntimeOrMountPath(rel, installed)) continue;
 
     // PORT-002: zero tracked symlinks outside gitignored mount points
     if (item.isSymlink) {

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -9,18 +8,21 @@ import { fileURLToPath } from 'node:url';
 import {
   getHarnessDefinition,
   HARNESS_DEFINITIONS,
+  LOCAL_MCP_FILENAMES,
   manualHarnessHint,
   TARGET_HARNESSES
 } from '../core/harnesses/registry.mjs';
-import { detectAll, detectHarnesses } from '../core/install/detect.mjs';
+import { detectAll } from '../core/install/detect.mjs';
+import { installWorkspace } from '../core/install/index.mjs';
 import { buildInstallCommands, buildInstallPlan } from '../core/install/plan.mjs';
 import { handleJsonRpcLine } from '../core/lib/mcp-stdio.mjs';
 import { createJobBroker } from '../core/install/gui/job-broker.mjs';
-import { copyPayload, writeLocalConfig, runSync } from '../core/install/apply.mjs';
+import { copyPayload, writeLocalConfig, runSync } from '../core/install/run.mjs';
 import { verifyInstall } from '../core/install/verify.mjs';
 import { OPERATOR_LAYOUT } from '../core/lib/workspace-paths.mjs';
 import { writeTextLF } from '../core/lib/fs-utils.mjs';
-import { collectDirectoryInventory, readResolvedLinkTarget, normalizeComparePath } from '../core/lib/link-utils.mjs';
+import { inspectManagedTarget, reconcileManagedTarget, removeManagedTarget } from '../core/lib/link-utils.mjs';
+import { compileAllHarnesses, compileLocalMcpOutputs } from '../core/compiler/targets.mjs';
 import { scaffoldProject } from '../core/scaffold/project.mjs';
 import { buildDefaultGlobalConfig } from '../core/config/index.mjs';
 
@@ -75,15 +77,16 @@ test('harness registry covers every TARGET_HARNESSES entry with complete metadat
     assert.equal(typeof def.wireConfigDir, 'string');
     assert.equal(typeof def.promptCapBytes, 'number');
     assert.ok(def.models && typeof def.models === 'object');
-    assert.ok(Array.isArray(def.localMcpOutput) && def.localMcpOutput.length === 2);
+    assert.equal(typeof def.localMcpFilename, 'string');
+    assert.equal(typeof LOCAL_MCP_FILENAMES[id], 'string');
     assert.equal(typeof manualHarnessHint(id), 'string');
   }
 });
 
-test('detectHarnesses checks config directories synchronously and detects both .gemini/config and .gemini/antigravity', async () => {
+test('detectAll checks config directories asynchronously and detects both .gemini/config and .gemini/antigravity', async () => {
   const tempHome = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-detect-home-'));
   try {
-    const emptyRes = detectHarnesses(tempHome);
+    const emptyRes = (await detectAll({ homeDir: tempHome })).harnesses;
     for (const h of emptyRes) {
       assert.deepEqual(h.configDirs, [], `${h.id} reported nonexistent configDirs`);
     }
@@ -93,12 +96,12 @@ test('detectHarnesses checks config directories synchronously and detects both .
     const modernDir = path.join(tempHome, '.gemini', 'config');
     const legacyDir = path.join(tempHome, '.gemini', 'antigravity');
     await fs.mkdir(modernDir, { recursive: true });
-    const withModern = detectHarnesses(tempHome).find((h) => h.id === 'antigravity');
+    const withModern = (await detectAll({ homeDir: tempHome })).harnesses.find((h) => h.id === 'antigravity');
     assert.equal(withModern.detected, true);
     assert.deepEqual(withModern.configDirs, [modernDir]);
 
     await fs.mkdir(legacyDir, { recursive: true });
-    const withBoth = detectHarnesses(tempHome).find((h) => h.id === 'antigravity');
+    const withBoth = (await detectAll({ homeDir: tempHome })).harnesses.find((h) => h.id === 'antigravity');
     assert.deepEqual(withBoth.configDirs, [modernDir, legacyDir]);
   } finally {
     await fs.rm(tempHome, { recursive: true, force: true });
@@ -211,18 +214,32 @@ test('OPERATOR_LAYOUT, explicit verifyInstall testRunner seam, link-utils, and a
     const dirEntries = await fs.readdir(temp);
     assert.deepEqual(dirEntries, ['atomic.txt']);
 
-    const invDir = path.join(temp, 'inv');
-    const linkTarget = path.join(temp, 'link-target');
-    await fs.mkdir(invDir, { recursive: true });
-    await fs.mkdir(linkTarget, { recursive: true });
-    await fs.writeFile(path.join(invDir, 'keep.txt'), 'hello\n');
-    await fs.writeFile(path.join(invDir, '.marker.json'), '{}\n');
-    const linkPath = path.join(temp, 'my-link');
-    fsSync.symlinkSync(linkTarget, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
-    assert.equal(await readResolvedLinkTarget(linkPath), normalizeComparePath(linkTarget));
-    const inventory = await collectDirectoryInventory(invDir, { excludeFiles: ['.marker.json'] });
-    assert.equal(inventory.length, 1);
-    assert.equal(inventory[0].path, 'keep.txt');
+    const srcDir = path.join(temp, 'managed-src');
+    const dstDir = path.join(temp, 'managed-dst');
+    await fs.mkdir(srcDir, { recursive: true });
+    await fs.writeFile(path.join(srcDir, 'keep.txt'), 'hello\n');
+
+    const initialOwn = await inspectManagedTarget(dstDir, { expectedSource: srcDir });
+    assert.equal(initialOwn.kind, 'missing');
+    const copied = await reconcileManagedTarget(dstDir, srcDir, { ownership: initialOwn, copy: true });
+    assert.equal(copied.mode, 'copy');
+    assert.equal(copied.managedFiles.length, 1);
+
+    const copyOwn = await inspectManagedTarget(dstDir, {
+      expectedSource: srcDir,
+      readCopyMarker: () => ({ managed: true, managedFiles: copied.managedFiles })
+    });
+    assert.equal(copyOwn.kind, 'copy');
+    assert.equal(copyOwn.managed, true);
+
+    await fs.writeFile(path.join(dstDir, 'user-note.txt'), 'keep me\n');
+    const blocked = await reconcileManagedTarget(dstDir, srcDir, { ownership: copyOwn, copy: false });
+    assert.equal(blocked.conflict, true);
+    assert.deepEqual(blocked.preservedFiles, ['user-note.txt']);
+
+    const removed = await removeManagedTarget(dstDir, { ownership: copyOwn });
+    assert.equal(removed.status, 'removed-partial');
+    assert.equal(await fs.readFile(path.join(dstDir, 'user-note.txt'), 'utf8'), 'keep me\n');
 
     const dest = path.join(temp, 'installed-ws');
     const plan = await buildInstallPlan(ROOT, { dest, harnesses: ['codex'] });
@@ -284,4 +301,65 @@ test('handleJsonRpcLine dispatches JSON-RPC in-process and detectAll runs async 
   assert.equal(detection.node.ok, true);
   assert.equal(typeof detection.git.installed, 'boolean');
   assert.equal(detection.harnesses.length, TARGET_HARNESSES.length);
+});
+
+test('compileAllHarnesses and compileLocalMcpOutputs run pure in-process and dsh preserves srv.env', () => {
+  const ctx = {
+    workspaceConfig: { name: 'demo', version: '1.0.0' },
+    skills: [{ slug: 's1', name: 's1', description: 'desc', body: 'body' }],
+    agents: [{ slug: 'a1', name: 'a1', description: 'desc', modelTier: 'balanced', readOnly: true, executionPolicy: 'sandbox', tools: ['read'], body: 'agent' }],
+    mcpServers: [{ name: 'srv', command: 'node', args: ['${PROJECT_ROOT}/srv.mjs'], env: { API_MODE: 'test' } }],
+    rootAgentsMd: '# Root\n'
+  };
+  const bundle = compileAllHarnesses(ctx, TARGET_HARNESSES);
+  assert.match(bundle['adapters/dsh/cordis.patch.yml'], /"API_MODE": "test"/);
+  const local = compileLocalMcpOutputs('.agents', ctx.mcpServers, ['antigravity', 'dsh']);
+  assert.ok(local['.agents/local-mcp/servers.json']);
+  assert.ok(local['.agents/local-mcp/antigravity.mcp_config.json']);
+  assert.match(local['.agents/local-mcp/dsh.cordis.patch.yml'], /"API_MODE": "test"/);
+});
+
+test('installWorkspace accepts injectable prompt & detect adapters for interactive retry and cancellation', async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aiw-wizard-'));
+  try {
+    const nonEmpty = path.join(temp, 'nonempty');
+    const cleanDest = path.join(temp, 'clean');
+    await fs.mkdir(nonEmpty, { recursive: true });
+    await fs.writeFile(path.join(nonEmpty, 'hold.txt'), 'keep\n');
+
+    const textAnswers = [nonEmpty, cleanDest];
+    const confirms = [false, false, false, false];
+    const warnings = [];
+    const promptAdapter = {
+      line() {},
+      step() {},
+      info() {},
+      success() {},
+      warn(msg) { warnings.push(msg); },
+      fail() {},
+      review() {},
+      async multiSelect() { return ['codex']; },
+      async text() { return textAnswers.shift(); },
+      async confirm() { return confirms.shift(); }
+    };
+    const detectAdapter = async () => ({
+      node: { version: process.versions.node, major: 22, ok: true },
+      git: { installed: true, version: '2.45.0', commandPath: 'git' },
+      packageManager: null,
+      harnesses: HARNESS_DEFINITIONS.map((h) => ({ id: h.id, name: h.name, detected: h.id === 'codex', configDirs: [] }))
+    });
+
+    const cancelled = await installWorkspace(ROOT, {
+      interactive: true,
+      verify: 'none',
+      prompt: promptAdapter,
+      detect: detectAdapter
+    });
+    assert.equal(cancelled.ok, true);
+    assert.equal(cancelled.cancelled, true);
+    assert.equal(cancelled.dest, path.resolve(cleanDest));
+    assert.equal(warnings.some((w) => /not empty/i.test(w)), true);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
 });

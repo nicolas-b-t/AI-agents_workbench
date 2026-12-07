@@ -34,7 +34,7 @@ node core/cli.mjs audit --portability
    - `AGENTS.md` <= `1,500` bytes.
    - Combined bullet rules in `AGENTS.md` + `rules/user-global.md` <= `49` (`< 50`).
    - Each core skill `description` <= `160` chars and body <= `8,000` chars.
-4. **Drift Detection (`core/audit/drift.mjs`, `DRIFT-001`):**
+4. **Drift Detection (`core/audit/index.mjs`, `DRIFT-001`):**
    - Compares generated files in `adapters/` and `maps/` against `core/compiler/` output (`sync --check`).
 
 ## Troubleshooting Common Audit Failures
