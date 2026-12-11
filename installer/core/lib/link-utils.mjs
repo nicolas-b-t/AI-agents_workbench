@@ -22,7 +22,24 @@ export async function lstatIfPresent(filePath) {
 async function readResolvedLinkTarget(linkPath) {
   const raw = await fs.readlink(linkPath);
   const cleaned = String(raw).replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
-  return normalizeComparePath(path.resolve(path.dirname(linkPath), cleaned));
+  const linkParent = await fs.realpath(path.dirname(linkPath));
+  return normalizeComparePath(path.resolve(linkParent, cleaned));
+}
+
+async function canonicalizeParent(filePath) {
+  const parent = path.dirname(filePath);
+  try {
+    return normalizeComparePath(path.join(await fs.realpath(parent), path.basename(filePath)));
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    return normalizeComparePath(filePath);
+  }
+}
+
+export async function matchesLinkTarget(resolvedTarget, expectedSource) {
+  const expected = normalizeComparePath(expectedSource);
+  return resolvedTarget === expected
+    || await canonicalizeParent(resolvedTarget) === await canonicalizeParent(expected);
 }
 
 async function hashFileSha256(filePath) {
@@ -373,7 +390,7 @@ export async function inspectManagedTarget(destPath, {
 
   if (stat.isSymbolicLink()) {
     const resolvedTarget = await readResolvedLinkTarget(destPath);
-    const exactLink = Boolean(expectedSource) && resolvedTarget === normalizeComparePath(expectedSource);
+    const exactLink = Boolean(expectedSource) && await matchesLinkTarget(resolvedTarget, expectedSource);
     const matched = exactLink || (matchLink ? Boolean(await matchLink(resolvedTarget)) : false);
     return {
       exists: true,

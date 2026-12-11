@@ -35,13 +35,16 @@ async function runTests(destination, { signal } = {}) {
   const result = await runCommandAsync(process.execPath, ['--test', ...testFiles], {
     cwd: destination,
     timeoutMs: 900000,
+    tailLimit: 128000,
     env,
     signal
   });
+  const failedTests = result.stdout.match(/^not ok .*$(?:\n(?!  \.\.\.$).*)*/gm)
+    ?.slice(0, 3).map((failure) => failure.slice(0, 1500)).join('\n');
   return {
     ok: result.ok,
     status: result.exitCode,
-    detail: result.ok ? '' : (result.error || result.tail.trim().slice(-2000))
+    detail: result.ok ? '' : (result.error || failedTests || result.tail.trim().slice(-2000))
   };
 }
 

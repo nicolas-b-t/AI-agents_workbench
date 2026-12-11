@@ -6,7 +6,7 @@ import { resolveWorkspacePaths } from '../lib/workspace-paths.mjs';
 import {
   inspectManagedTarget,
   lstatIfPresent,
-  normalizeComparePath,
+  matchesLinkTarget,
   reconcileManagedTarget,
   removeManagedTarget,
   walkRelativeFiles
@@ -34,12 +34,12 @@ async function readManifestEntries(manifestPath) {
   return {};
 }
 
-function matchesManagedLinkEntry(root, entry, resolvedTarget) {
+async function matchesManagedLinkEntry(root, entry, resolvedTarget) {
   if (!['junction', 'symlink'].includes(entry?.mode) || typeof entry?.source !== 'string') {
     return false;
   }
   try {
-    return resolvedTarget === normalizeComparePath(ensureWithinRoot(root, entry.source));
+    return await matchesLinkTarget(resolvedTarget, ensureWithinRoot(root, entry.source));
   } catch {
     return false;
   }

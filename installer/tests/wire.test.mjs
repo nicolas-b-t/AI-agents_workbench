@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { applyGlobalWire, MANAGED_MARKER_FILE, unwireGlobalWire } from '../core/wire/index.mjs';
-import { createDirLink } from '../core/lib/link-utils.mjs';
+import { createDirLink, inspectManagedTarget } from '../core/lib/link-utils.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'core', 'cli.mjs');
@@ -280,6 +280,7 @@ test('createDirLink resolves relative targets through a symlinked parent', { ski
     const result = await createDirLink(linkPath, target);
     assert.equal(result.mode, 'symlink');
     assert.equal(await fs.readFile(path.join(linkPath, 'SKILL.md'), 'utf8'), 'name: regression\n');
+    assert.equal((await inspectManagedTarget(linkPath, { expectedSource: target })).exactLink, true);
   } finally {
     await fs.rm(base, { recursive: true, force: true });
   }
