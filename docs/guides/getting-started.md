@@ -28,7 +28,7 @@ node core/cli.mjs kb search "SSDF" --limit 5 --source demo-kb
 node core/cli.mjs kb read DEMO-005 --max-bytes 512
 ```
 
-Notice that `DEMO-005` (`nist-sp-800-218-ssdf-1.1-catalog.json`, 253,884 bytes) returns only 512 bytes with `"truncated": true`. See [the demo-kb lab](../../demo-kb/README.md) for more exercises.
+Notice that `DEMO-005` (`nist-sp-800-218-ssdf-1.1-catalog.json`, 253,884 bytes) returns only 512 bytes with `"truncated": true`. See [the demo-kb lab](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/demo-kb/README.md) for more exercises.
 
 ## 3. Scaffold a Sample Project
 

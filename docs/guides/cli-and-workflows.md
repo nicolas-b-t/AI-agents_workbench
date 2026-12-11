@@ -2,7 +2,10 @@
 
 The examples on this page run from a source checkout. From an installed
 workspace, use `node .aiw/core/cli.mjs` or the optional global `aiw` command.
-Run `node install.mjs` from the source checkout to start the installer.
+Run `node install.mjs` from the distribution root to start the installer.
+Run the source CLI and npm examples below from `installer/`. From an installed
+workspace, use `node .aiw/core/cli.mjs` from the workspace root, or run npm
+commands from `.aiw/`.
 
 ## CLI Commands
 
@@ -30,8 +33,8 @@ Run `node install.mjs` from the source checkout to start the installer.
 
 | Script | Equivalent Command |
 |---|---|
-| `npm run install:workspace` | `node ./install.mjs` |
-| `npm run install:gui` | `node ./install.mjs --gui` |
+| `npm run install:workspace` | `node ./core/cli.mjs install` |
+| `npm run install:gui` | `node ./core/cli.mjs install --gui` |
 | `npm run sync` | `node ./core/cli.mjs sync` |
 | `npm run sync:check` | `node ./core/cli.mjs sync --check` |
 | `npm run modules` | `node ./core/cli.mjs modules list` |
@@ -67,7 +70,7 @@ After editing `AGENTS.md`, `rules/`, `skills/`, or `agents/`:
 - **Repository-wide baseline:** Edit `harnesses.enabled` in `workspace.json` and run `node core/cli.mjs sync` when changing the tracked default adapters. `sync` preserves `.agents/skills/` and leaves disabled adapter folders untouched.
 
 ### 3. Managing Modules & 3-Tier User Configuration
-1. Initialize your global config (`~/.ai-agents_workbench/config.json`) with `node core/cli.mjs config init --global`, or copy [`workspace.global.example.json`](../../workspace.global.example.json).
+1. Initialize your global config (`~/.ai-agents_workbench/config.json`) with `node core/cli.mjs config init --global`, or copy [`workspace.global.example.json`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/workspace.global.example.json).
 2. Run `node core/cli.mjs modules enable|disable <id> [--global | --local]` to change an optional module. Run `node core/cli.mjs config show` or `node core/cli.mjs modules list` to see the resolved state.
 3. Run `node core/cli.mjs sync` to apply the module and filter changes to `.agents/`. Use `AIW_GLOBAL_CONFIG=<path>` or `--config <path>` to select a different config file. Use `AIW_IGNORE_GLOBAL_CONFIG=1` to bypass global overrides for one run. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md) for details and recipes.
 

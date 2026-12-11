@@ -4,7 +4,7 @@
 
 ## 1. Modular Application Model (`core/modules/registry.mjs`)
 
-All 9 modules are declared in `core/modules/registry.mjs` and listed under `<modules>` in [`maps/workspace.xml`](../../maps/workspace.xml). Every optional module depends on `core-governance` and defaults to `enabled: true`.
+All 9 modules are declared in `core/modules/registry.mjs` and listed under `<modules>` in [`maps/workspace.xml`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/maps/workspace.xml). Every optional module depends on `core-governance` and defaults to `enabled: true`.
 
 | Module ID | Required | Controlled Paths | Supported Options | Behavior When Disabled or Filtered |
 |---|---|---|---|---|
@@ -23,7 +23,7 @@ All 9 modules are declared in `core/modules/registry.mjs` and listed under `<mod
 `loadEffectiveConfig` resolves settings from lowest to highest precedence:
 
 1. **Tier 1 — Tracked `workspace.json` (`schemaVersion: "workspace/5"`):** Shared baseline committed to the repository.
-2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.ai-agents_workbench/config.json`. `AIW_GLOBAL_CONFIG` or `--config <path>` can replace this path. The file uses [`rules/org-policy/global-config.schema.json`](../../rules/org-policy/global-config.schema.json). See the template in [`workspace.global.example.json`](../../workspace.global.example.json).
+2. **Tier 2 — Global User Config (`schemaVersion: "global-config/1"`):** Machine-wide user file at `~/.ai-agents_workbench/config.json`. `AIW_GLOBAL_CONFIG` or `--config <path>` can replace this path. The file uses [`rules/org-policy/global-config.schema.json`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/rules/org-policy/global-config.schema.json). See the template in [`workspace.global.example.json`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/workspace.global.example.json).
 3. **Tier 3 — Local Checkout Override (`workspace.local.json`):** Gitignored file (`schemaVersion: "global-config/1"`) at the repository root for checkout-specific overrides.
 
 ### Merge Rules Across Tiers

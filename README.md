@@ -1,4 +1,4 @@
-# AI-agents_workbench
+# AI_agents_workspace
 
 A portable workbench for AI coding agents. Author rules, skills, agents, local MCP servers, and private references once; compile them for Antigravity, Claude Code, Codex, OpenCode, DeepSeek Harness, and ChatGPT.
 
@@ -6,7 +6,7 @@ Zero npm dependencies. Node.js 22 or later.
 
 ## Install
 
-Use this repository as a GitHub template, or clone it. From the checkout:
+Clone this repository or extract the source archive from the [v6.9.0 release](https://github.com/nicolas-b-t/AI_agents_workspace/releases/tag/v6.9.0). From the distribution root, run:
 
 ```bash
 node install.mjs --dest ../my-workbench
@@ -17,11 +17,11 @@ server on `127.0.0.1` and opens the browser. On Windows, macOS, and Linux you
 can also start it with a double-click on `install.cmd`, `install.command`, or
 `install.sh`.
 
-The installer resolves the template from its own `core/cli.mjs`, so it also runs
-from any directory with an absolute path. Choose a new or empty folder. The
+The launcher finds `installer/` from its own path, so it can run from another
+directory. Choose a new or empty folder outside the distribution. The
 installer puts the system under `.aiw/` and creates `projects/`, `skills/`,
-`mcp/`, and `resources/` for your work. Accept the prompt or pass `--link-cli`
-to expose the installed workbench as global `aiw`.
+`mcp/`, and `resources/` for your work. Link the global `aiw` command during
+installation if it is available.
 
 The installer handles setup:
 
@@ -48,7 +48,9 @@ Open the new workbench in your harness and ask it to read `AGENTS.md`. Start a p
 node .aiw/core/cli.mjs scaffold --slug my-project --title "My Project"
 ```
 
-The installer can link the installed workbench as global `aiw`. After that, `aiw` works from any directory. In a source checkout, use `node core/cli.mjs` for the same commands.
+Run `node .aiw/core/cli.mjs` from the workspace root. If you linked the command
+during installation, `aiw` works from any directory. From the distribution
+root, use `node installer/core/cli.mjs`.
 
 ## Included
 
@@ -62,13 +64,13 @@ The installer can link the installed workbench as global `aiw`. After that, `aiw
 
 | Command | Purpose |
 |---|---|
-| `node install.mjs` | Create a new workbench. |
-| `node core/cli.mjs sync` | Regenerate adapters, maps, and skill mounts. |
-| `node core/cli.mjs wire` | Preview or apply global skill wiring. |
-| `node core/cli.mjs modules` | Inspect or toggle modules. |
-| `node core/cli.mjs config` | Inspect or initialize configuration. |
-| `node core/cli.mjs scaffold` | Create a project. |
-| `node core/cli.mjs audit` | Run opt-in checks. |
+| `node install.mjs` from the distribution root | Create a new workbench. |
+| `node .aiw/core/cli.mjs sync` | Regenerate adapters, maps, and skill mounts. |
+| `node .aiw/core/cli.mjs wire` | Preview or apply global skill wiring. |
+| `node .aiw/core/cli.mjs modules` | Inspect or toggle modules. |
+| `node .aiw/core/cli.mjs config` | Inspect or initialize configuration. |
+| `node .aiw/core/cli.mjs scaffold` | Create a project. |
+| `node .aiw/core/cli.mjs audit` | Run opt-in checks. |
 
 Full reference: [CLI and workflows](docs/guides/cli-and-workflows.md).
 

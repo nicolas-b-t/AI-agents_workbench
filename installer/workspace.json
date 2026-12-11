@@ -1,0 +1,79 @@
+{
+  "$schema": "./rules/org-policy/workspace.schema.json",
+  "schemaVersion": "workspace/5",
+  "name": "ai-agents_workbench",
+  "version": "6.9.0",
+  "defaultProfile": "standard",
+  "kb": {
+    "demoCatalog": "./demo-kb/catalog.json",
+    "userCatalog": "./my-knowledge/catalog.json"
+  },
+  "harnesses": {
+    "enabled": [
+      "antigravity",
+      "claude-code",
+      "codex",
+      "opencode",
+      "dsh",
+      "chatgpt"
+    ]
+  },
+  "baselineStandards": {
+    "alwaysEnabled": [
+      {
+        "id": "STD-PMBOK",
+        "title": "PMBOK Project Initiation & Governance Baseline",
+        "scope": "all-projects"
+      },
+      {
+        "id": "STD-ASD-STE100",
+        "title": "ASD-STE100 Simplified Technical English Clarity",
+        "scope": "all-projects"
+      }
+    ],
+    "promptInterview": true,
+    "askBeforeRepertoryLookup": true
+  },
+  "auditing": {
+    "automaticRoutineAudits": false,
+    "perRepertoryRules": false,
+    "repertoryHashing": false,
+    "repertoryVisualVerification": false,
+    "allowedTriggers": [
+      "explicit-operator-request",
+      "new-project-initiation"
+    ]
+  },
+  "sources": {
+    "root": "./sources",
+    "overridesRoot": "./overrides",
+    "manualPullOnly": true,
+    "autoScanOnSync": true
+  },
+  "mcp": {
+    "defaultEnabled": false,
+    "serversDir": "./mcp"
+  },
+  "modules": {
+    "core-governance": { "enabled": true },
+    "skills": { "enabled": true },
+    "agents": { "enabled": true },
+    "mcp": {
+      "enabled": true,
+      "servers": {
+        "repertory": true,
+        "sec-scanner": true,
+        "workspace-ops": true
+      }
+    },
+    "kb": {
+      "enabled": true,
+      "demoCatalog": true,
+      "userCatalog": true
+    },
+    "repositories": { "enabled": true },
+    "harnesses": { "enabled": true },
+    "auditing": { "enabled": true },
+    "scaffolding": { "enabled": true }
+  }
+}

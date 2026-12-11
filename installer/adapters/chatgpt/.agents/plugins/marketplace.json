@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "marketplace/1",
+  "plugins": [
+    {
+      "name": "ai-agents_workbench",
+      "version": "6.9.0",
+      "manifest": "../../plugin.json",
+      "requiresLocalExecutor": true
+    }
+  ]
+}

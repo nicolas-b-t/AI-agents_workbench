@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
     branches: [main]
 
@@ -11,29 +11,48 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is an arm64 runner. Under capacity pressure GitHub
-        # cancels queued jobs before a runner is assigned, so use the x64 image.
         os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Block internal-only paths
-        run: npm run guard:public
-      - name: Run strict audit and tests
-        run: npm run check
-      - name: Smoke install
-        shell: bash
+      - name: Isolate the operator and npm profile
         run: |
-          set +e
-          node install.mjs --dest ../aiw-install-smoke --harnesses codex --yes > ../aiw-install-smoke.log 2>&1
-          status=$?
-          cat ../aiw-install-smoke.log
-          if [ "$status" -ne 0 ]; then
-            tail -n 20 ../aiw-install-smoke.log | while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error title=Smoke install::$line"
-            done
+          profile="$(mktemp -d)"
+          if [[ "$RUNNER_OS" == Windows ]]; then profile="$(cygpath -m "$profile")"; fi
+          {
+            echo "HOME=$profile"
+            echo "USERPROFILE=$profile"
+            echo "AIW_GLOBAL_CONFIG=$profile/workspace-global.json"
+            echo "NPM_CONFIG_PREFIX=$profile/npm-global"
+            echo "NPM_CONFIG_USERCONFIG=$profile/npmrc"
+            echo "NPM_CONFIG_CACHE=$profile/npm-cache"
+            echo "NPM_CONFIG_OFFLINE=true"
+            echo "NPM_CONFIG_AUDIT=false"
+            echo "NPM_CONFIG_FUND=false"
+          } >> "$GITHUB_ENV"
+      - name: Inspect the tracked public tree
+        run: node installer/scripts/check-public-tree.mjs
+      - name: Run strict audit and tests
+        run: npm --prefix installer run check
+      - name: Inspect and install the source archive
+        run: |
+          archive="$(mktemp -d)"
+          git archive --format=tar --prefix=source/ HEAD | tar -xf - -C "$archive"
+          node "$archive/source/installer/scripts/check-public-tree.mjs" --archive
+          cd "$archive"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cmd.exe //d //s //c "source\install.cmd --no-open --version"
+          else
+            ./source/install.sh --no-open --version
+            ./source/install.command --no-open --version
           fi
-          exit "$status"
+          node source/install.mjs --dest ./workbench --harnesses codex --yes --link-cli
+          node workbench/.aiw/core/cli.mjs --version
+          if node source/install.mjs --dest ./conflict --harnesses codex --yes --link-cli; then exit 1; fi
+          test ! -e ./conflict

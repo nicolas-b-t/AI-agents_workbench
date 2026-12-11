@@ -35,13 +35,13 @@ off by default. See the [installer guide](installer.md).
 To set up this checkout directly, clone or copy the repository to a local folder. Then open a terminal in the folder whose `package.json` names `ai-agents_workbench`:
 
 ```bash
-git clone <repo-url> ai-agents_workbench
-cd ai-agents_workbench
+git clone https://github.com/nicolas-b-t/AI_agents_workspace.git
+cd AI_agents_workspace/installer
 ```
 
 ## Step 2: Run Initial Setup (`sync`) and Verify
 
-Run the single setup command from the repository root:
+Run the setup command from `installer/`:
 
 ```bash
 node core/cli.mjs sync
@@ -58,7 +58,8 @@ npm run check
 ## Step 3: Choose Installation Scope
 
 ### Option A: Per-Workspace (Recommended Default)
-Open the `ai-agents_workbench` root folder directly in your AI client. No home-directory modifications are required; your client reads `AGENTS.md` (and `CLAUDE.md` where applicable) and the generated adapter files inside the repository.
+Open `installer/` directly in your AI client. The client reads `AGENTS.md`
+(and `CLAUDE.md` where applicable) and the generated adapter files there.
 
 ### Option B: Global Skill Wiring (`wire`)
 To expose the workspace skills to all projects on your machine, preview the change first. `--dry-run` is the default when you omit `--apply`. Then apply the change for the harnesses that you select:
@@ -82,7 +83,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
 `wire` refuses to overwrite unmanaged directories or redirected Codex skill roots without touching your files.
 
 ### Option C: Optional Global `aiw` Command
-[`package.json`](../../package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. Accept the prompt or pass `--link-cli` to link the installed workbench as `aiw`. To link it manually, run `npm link` from the installed `.aiw/` folder. The linked command works from any directory and uses that workbench.
+[`package.json`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/package.json) exposes `"bin": { "aiw": "./core/cli.mjs" }`. Accept the prompt or pass `--link-cli` to link the installed workbench as `aiw`. To link it manually, run `npm link` from the installed `.aiw/` folder. The linked command works from any directory and uses that workbench.
 
 ## Step 4: Optional Global & Machine-Local Configuration
 
@@ -93,7 +94,7 @@ Add `--copy` if you want SHA-256-tracked file copies instead of links. Exact `<h
   node core/cli.mjs config init --global
   node core/cli.mjs config show
   ```
-  This creates `~/.ai-agents_workbench/config.json` (template in [`workspace.global.example.json`](../../workspace.global.example.json), schema `rules/org-policy/global-config.schema.json`). Override its location with `AIW_GLOBAL_CONFIG` or `--config <path>`, or bypass it for a single run with `AIW_IGNORE_GLOBAL_CONFIG=1`.
+  This creates `~/.ai-agents_workbench/config.json` (template in [`workspace.global.example.json`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/workspace.global.example.json), schema `rules/org-policy/global-config.schema.json`). Override its location with `AIW_GLOBAL_CONFIG` or `--config <path>`, or bypass it for a single run with `AIW_IGNORE_GLOBAL_CONFIG=1`.
 - **Initialize local checkout override (Tier 3, gitignored):** Run `node core/cli.mjs config init --local` to create `workspace.local.json` for checkout-only overrides.
 - **Toggle modules or select enabled harnesses:** Run `node core/cli.mjs modules list` to see the state. Run `node core/cli.mjs modules enable|disable <id> [--global | --local]` to change it. `core-governance` is required and cannot be disabled. To limit the clients, set `modules.harnesses.enabled` to the clients that you installed. Run `node core/cli.mjs sync` to update the runtime mounts. This change does not affect `sync --check`. See [`modular-architecture-and-config.md`](modular-architecture-and-config.md).
 - **Private knowledge (`BYODB`):** Copy `my-knowledge/catalog.example.json` to `my-knowledge/catalog.json`, or list external catalogs under `kb.extraCatalogs` in `~/.ai-agents_workbench/config.json` or `workspace.local.json`. See [`knowledge-base-and-byodb.md`](knowledge-base-and-byodb.md).

@@ -39,7 +39,7 @@ body:
       label: Steps to reproduce
       description: Include the exact commands and the smallest input that shows the problem.
       placeholder: |
-        1. Run `node core/cli.mjs ...`
+        1. Run `node installer/core/cli.mjs ...`
         2. Observe ...
     validations:
       required: true

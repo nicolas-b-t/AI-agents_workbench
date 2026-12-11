@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workspace-map schemaVersion="map/1" name="ai-agents_workbench" version="6.9.0">
+  <entrypoints>
+    <entrypoint id="cli" path="core/cli.mjs" />
+    <entrypoint id="rules" path="AGENTS.md" />
+    <entrypoint id="demo-catalog" path="demo-kb/catalog.json" />
+  </entrypoints>
+  <harnesses>
+    <harness id="antigravity" adapter="adapters/antigravity" />
+    <harness id="claude-code" adapter="adapters/claude-code" />
+    <harness id="codex" adapter="adapters/codex" />
+    <harness id="opencode" adapter="adapters/opencode" />
+    <harness id="dsh" adapter="adapters/dsh" />
+    <harness id="chatgpt" adapter="adapters/chatgpt" />
+  </harnesses>
+  <modules>
+    <module id="core-governance" enabled="true" required="true" />
+    <module id="skills" enabled="true" required="false" />
+    <module id="agents" enabled="true" required="false" />
+    <module id="mcp" enabled="true" required="false" />
+    <module id="kb" enabled="true" required="false" />
+    <module id="repositories" enabled="true" required="false" />
+    <module id="harnesses" enabled="true" required="false" />
+    <module id="auditing" enabled="true" required="false" />
+    <module id="scaffolding" enabled="true" required="false" />
+  </modules>
+  <maps>
+    <map id="mcp-servers" path="maps/mcp-servers.xml" />
+    <map id="external-sources" path="maps/external-sources.xml" />
+  </maps>
+</workspace-map>

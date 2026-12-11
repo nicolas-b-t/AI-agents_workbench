@@ -1,0 +1,10 @@
+{
+  "name": "ai-agents_workbench",
+  "version": "6.9.0",
+  "description": "Portable AI-agents_workbench plugin for Claude Code",
+  "agents": [
+    "./agents/architecture-planner.md",
+    "./agents/project-operator.md",
+    "./agents/workspace-auditor.md"
+  ]
+}

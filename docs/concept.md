@@ -1,6 +1,6 @@
 # Concept
 
-`AI-agents_workbench` is the operator's portable workbench for AI coding agents.
+`AI_agents_workspace` is the operator's portable workbench for AI coding agents.
 
 ## Problem
 
@@ -8,7 +8,7 @@ An operator who uses several AI coding clients repeats the same rules, skills, a
 
 ## Product
 
-`AI-agents_workbench` keeps one source of truth for:
+`AI_agents_workspace` keeps one source of truth for:
 
 - rules and governance;
 - skills and agent profiles;
@@ -35,13 +35,13 @@ Operators who use more than one AI coding client and want one maintainable setup
 
 | Surface | Value |
 |---|---|
-| Display name | `AI-agents_workbench` |
-| GitHub repository | `AI-agents_workbench` |
+| Display name | `AI_agents_workspace` |
+| GitHub repository | `AI_agents_workspace` |
 | npm package | `ai-agents_workbench` |
 | CLI | `aiw` |
 | Global config home | `~/.ai-agents_workbench/` |
 | Managed markers | `.aiw-managed-*` |
-| Version | `6.8.0` |
+| Version | `6.9.0` |
 
 The product version is independent of the manifest schema. `workspace.json` remains `workspace/5` because the schema did not change.
 

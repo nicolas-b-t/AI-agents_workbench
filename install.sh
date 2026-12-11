@@ -1,6 +1,6 @@
 #!/bin/sh
 # Launcher for the visual installer on Linux.
-cd "$(dirname "$0")" || exit 1
+launcher_dir=$(CDPATH= cd -P "$(dirname "$0")" && pwd) || exit 1
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js 22 or newer is required."
@@ -8,4 +8,4 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-exec node install.mjs --gui
+exec node "$launcher_dir/install.mjs" --gui "$@"

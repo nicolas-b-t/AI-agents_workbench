@@ -1,7 +1,7 @@
 # Installer Guide
 
 `node install.mjs` creates a fresh `ai-agents_workbench` installation
-from a public template checkout. It detects the local tools and harnesses, asks
+from a public checkout or an extracted release archive. It detects the local tools and harnesses, asks
 which harnesses use the new workspace, copies only public template files,
 runs `sync`, and verifies the result.
 
@@ -29,22 +29,22 @@ Choose a new or empty destination folder. Use its `README.md` to get started.
 
 ## Quick start
 
-From a clone of the template:
+From the distribution root:
 
 ```bash
 node install.mjs --dest ../my-workspace
 ```
 
-The installer resolves the template from its own `core/cli.mjs`, so you can run
-it from any directory:
+The launcher locates `installer/` and the shared `docs/` relative to its own
+file. Run it from any directory using an absolute path:
 
 ```bash
-node /path/to/AI-agents_workbench/install.mjs --dest /path/to/my-workbench
+node /path/to/AI_agents_workspace/install.mjs --dest /path/to/my-workbench
 ```
 
 The destination receives a self-contained system in `.aiw/` and four
-operator folders at the root. The current directory affects relative
-`--dest` paths.
+operator folders at the root. Relative `--dest` paths start from the current
+directory. The destination must be outside the distribution and cannot contain it.
 
 The interactive flow:
 
@@ -63,7 +63,6 @@ node install.mjs \
   --dest ../my-workspace \
   --harnesses opencode,codex \
   --copy-links \
-  --link-cli \
   --yes
 ```
 
@@ -137,7 +136,7 @@ Use **Open folder** in the result panel to open it again.
 | `--wire` | After installation, preview and apply global skill wiring. |
 | `--wire-copy` | Use managed copies for `wire` instead of links. |
 | `--global-config` | Create `~/.ai-agents_workbench/config.json` if it does not exist. Existing files are never overwritten. |
-| `--link-cli` | Run `npm link` in the installed `.aiw/` folder so `aiw` works from any directory. Interactive mode prompts for this option. |
+| `--link-cli` | Run `npm link` in `.aiw/` when the installer confirms `aiw` is free on PATH and in global npm. If the check fails, remove `--link-cli` and retry. |
 | `--config <path>` | Alternate global config path. |
 | `--home <dir>` | Alternate home directory for detection, `wire`, and global config. |
 | `--install-deps` | Install missing Git with `winget` or `brew` without prompting. |
@@ -190,8 +189,9 @@ for module and MCP recipes.
 
 ## Installed workspace
 
-The installer copies the public template, bundled resources, and project
-template to `.aiw/`. `sync` generates the adapters and maps there. The root
+The installer copies the public template, tests, scripts, and shared documentation
+to `.aiw/`. The GitHub workflow stays in the distribution. `sync` generates
+the adapters and maps in `.aiw/`. The root
 `AGENTS.md`, `CLAUDE.md`, and `.agents/skills/` let clients discover workspace
 instructions and skills.
 
@@ -253,6 +253,9 @@ later to apply a global config.
 
 Global actions are off by default.
 
+The installer checks again before linking `aiw`. Run `node .aiw/core/cli.mjs`
+from the new workspace to use its local command.
+
 - `--global-config` creates the global user config only when the file is missing.
   An existing file is never overwritten.
 - `--wire` previews global skill wiring, then applies it after confirmation.
@@ -266,7 +269,7 @@ The global destinations and conflict rules are in
 
 The installer writes:
 
-- `tmp/install/install-<timestamp>.log` in the source checkout
+- `installer/tmp/install/install-<timestamp>.log` in the source checkout
 - `.aiw/tmp/install.log` in the new workspace
 
 Both paths are gitignored. The final JSON report also includes the log paths.

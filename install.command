@@ -1,6 +1,6 @@
 #!/bin/sh
 # Double-click launcher for the visual installer on macOS.
-cd "$(dirname "$0")" || exit 1
+launcher_dir=$(CDPATH= cd -P "$(dirname "$0")" && pwd) || exit 1
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js 22 or newer is required."
@@ -9,4 +9,4 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-node install.mjs --gui
+node "$launcher_dir/install.mjs" --gui "$@"

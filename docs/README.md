@@ -1,6 +1,9 @@
-# Documentation Index - AI-agents_workbench
+# Documentation Index - AI_agents_workspace
 
-Central hub for the Markdown documentation in `ai-agents_workbench` (`v6.8.0`).
+Documentation for AI_agents_workspace v6.9.0. Run source CLI and npm examples
+from `installer/`. In an installed workspace, use `node .aiw/core/cli.mjs` from
+its root or run npm commands from `.aiw/`. Run `node install.mjs` from the
+distribution root.
 
 ## Educational and usage guides (`docs/guides/`)
 
@@ -43,9 +46,9 @@ Index: [`guides/harnesses/README.md`](guides/harnesses/README.md) (`antigravity`
 | [`bring-your-own-database.md`](bring-your-own-database.md) | BYODB catalog structure, `my-knowledge/`, `kb.extraCatalogs`, and `modules.kb` controls. |
 | [`third-party-compatibility.md`](third-party-compatibility.md) | Manual-only `sources/`, `scan` checks, staged `sync`, `overrides/`, and `modules.repositories` filtering. |
 | [`initiation/initiation-plan.md`](initiation/initiation-plan.md) | Initiation plan template (`ORG-006`) for substantial projects. |
-| [`../references/reference-index.md`](../references/reference-index.md) | Metadata-only reference index template (`ORG-008`). |
-| [`../projects/README.md`](../projects/README.md) | Project area: scaffold output, tracked template in `projects/_template/`, and local-project rules. |
+| [`../references/reference-index.md`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/references/reference-index.md) | Metadata-only reference index template (`ORG-008`). |
+| [`../projects/README.md`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/projects/README.md) | Project area: scaffold output, tracked template in `projects/_template/`, and local-project rules. |
 
 ## Demonstration corpus
 
-[`../demo-kb/README.md`](../demo-kb/README.md) documents the ten public standards used by the catalog exercises. Their licenses and upstream sources are listed in [`../demo-kb/NOTICE.md`](../demo-kb/NOTICE.md).
+[`../demo-kb/README.md`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/demo-kb/README.md) documents the ten public standards used by the catalog exercises. Their licenses and upstream sources are listed in [`../demo-kb/NOTICE.md`](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/demo-kb/NOTICE.md).

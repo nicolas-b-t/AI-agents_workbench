@@ -6,22 +6,22 @@ so changes must keep it portable, dependency-free, and safe to publish.
 ## Development setup
 
 1. Install Node.js 22 or later and verify with `node --version`.
-2. Clone the repository and run `node core/cli.mjs sync`.
+2. Clone the repository and run `node installer/core/cli.mjs sync`.
 3. Run the full gate before you open a pull request:
 
 ```bash
-npm run check
+npm --prefix installer run check
 ```
 
-`npm run check` runs the strict audit (rules, portability, generated-file drift,
+`npm --prefix installer run check` runs the strict audit (rules, portability, generated-file drift,
 and context budgets) followed by the native `node --test` suite.
 
 ## What to change
 
 - **Source of truth first.** Edit `rules/`, `skills/`, `agents/`, `mcp/`, and
   `workspace.json`. Never edit `adapters/` or `maps/` by hand; regenerate them
-  with `node core/cli.mjs sync`.
-- **Keep it small.** The root `AGENTS.md` must stay below 1,500 bytes and the
+  with `node installer/core/cli.mjs sync`.
+- **Keep it small.** `installer/AGENTS.md` must stay below 1,500 bytes and the
   first-party always-on rules below 50. Move detail into `docs/` or on-demand
   skills.
 - **Stay portable.** Use `LF` line endings without a BOM, ASCII kebab-case
@@ -37,7 +37,7 @@ and context budgets) followed by the native `node --test` suite.
 
 - Use a focused branch and a clear title.
 - Describe the problem, the change, and how you verified it.
-- Include the `npm run check` result.
+- Include the `npm --prefix installer run check` result.
 - Update the documentation when a command, default, or path changes.
 
 ## Commit messages

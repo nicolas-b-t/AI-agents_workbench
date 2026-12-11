@@ -42,7 +42,7 @@ The agent distinguishes workspace setup from the creation of a separate project.
 
 ## Optional Demo
 
-Use the [public catalog exercise](../demo-kb/README.md) to find a reference by topic and read a bounded excerpt with the CLI.
+Use the [public catalog exercise](https://github.com/nicolas-b-t/AI_agents_workspace/blob/v6.9.0/installer/demo-kb/README.md) to find a reference by topic and read a bounded excerpt with the CLI.
 
 ## If Setup Stops
 

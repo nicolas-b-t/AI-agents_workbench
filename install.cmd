@@ -1,6 +1,5 @@
 @echo off
 setlocal
-cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -10,9 +9,10 @@ if errorlevel 1 (
   exit /b 1
 )
 
-node install.mjs --gui
+node "%~dp0install.mjs" --gui %*
 if errorlevel 1 (
   echo.
   echo The visual installer stopped. Read the message above.
   pause
+  exit /b 1
 )
